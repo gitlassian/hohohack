@@ -1,0 +1,11 @@
+# Run SafeShip:  ANTHROPIC_API_KEY=... docker compose up --build   (then open http://localhost:3000)
+# Red runs only (scripted rogue agent): RED_RUN_ROGUE=1 docker compose up --build
+services:
+  app:
+    build: ./e2e-ai-chat
+    ports:
+      - "3000:3000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      RED_RUN_ROGUE: ${RED_RUN_ROGUE:-0}
+      SAFESHIP_QUARANTINE_LLM: ${SAFESHIP_QUARANTINE_LLM:-1}
