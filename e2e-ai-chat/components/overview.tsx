@@ -194,7 +194,7 @@ function deployRows(log: AuditEntry[], teamId: string): DeployRow[] {
 // Only what needs a look gets colour: a card waiting for a person, or a stop.
 const OUTCOME_TONE = {
   ok: "text-muted-foreground",
-  wait: "font-medium text-tier-yellow",
+  wait: "font-medium text-foreground",
   bad: "font-medium text-tier-red",
   muted: "text-muted-foreground",
 } as const;
@@ -204,6 +204,14 @@ function ago(at: number) {
   return m < 1 ? "now" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h`;
 }
 
+// Status by colour: green ran or confirmed, yellow waits for a person, red stopped, grey cancelled.
+const STATUS_DOT = {
+  ok: "bg-tier-green",
+  wait: "bg-tier-yellow",
+  bad: "bg-tier-red",
+  muted: "bg-muted-foreground/40",
+} as const;
+
 function RecentDeploys({ log, teamId }: { log: AuditEntry[]; teamId: string }) {
   const rows = deployRows(log, teamId);
   return (
@@ -212,14 +220,18 @@ function RecentDeploys({ log, teamId }: { log: AuditEntry[]; teamId: string }) {
         <li
           key={r.key}
           data-testid="deploy-row"
-          className={cn("grid grid-cols-[7rem_1fr_auto_2rem] items-baseline gap-3", r.history && "opacity-60")}
+          title={r.outcome}
+          className={cn("grid grid-cols-[auto_7rem_1fr_auto_2rem] items-center gap-3", r.history && "opacity-60")}
         >
+          <span aria-hidden className={cn("size-2 rounded-full", STATUS_DOT[r.tone])} />
           <span className="truncate">{r.service}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {r.env} · {r.change}
+          <span className="truncate font-mono text-xs text-muted-foreground">{r.change}</span>
+          {/* Words only where someone has to look: a card waiting, or a stop. */}
+          <span className={cn("text-xs", OUTCOME_TONE[r.tone])}>
+            {r.tone === "wait" || r.tone === "bad" ? r.outcome.replace(" · ", ": ") : r.env}
           </span>
-          <span className={cn("text-xs", OUTCOME_TONE[r.tone])}>{r.outcome}</span>
           <span className="text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">{ago(r.at)}</span>
+          <span className="sr-only">{r.outcome}</span>
         </li>
       ))}
     </ol>
