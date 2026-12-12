@@ -38,23 +38,23 @@ export function Overview({ data }: { data: AuditResponse }) {
         <StatCard
           testId="stat-health"
           icon={<Activity />}
-          label="Services healthy"
+          label="Healthy"
           value={`${healthy}/${services.length}`}
-          note={healthy === services.length ? "all healthy" : `${services.length - healthy} degraded`}
+          note={healthy === services.length ? "all services up" : `${services.length - healthy} degraded`}
         />
         <StatCard
           testId="stat-deploys"
           icon={<Rocket />}
-          label="Deploys shipped"
+          label="Deploys"
           value={deploys}
           note="staging + prod"
         />
         <StatCard
           testId="stat-pending"
           icon={<Clock />}
-          label="Awaiting approval"
+          label="Pending"
           value={data.pending.length}
-          note={data.pending.length ? "confirm in the agent panel" : "nothing waiting"}
+          note={data.pending.length ? "confirm in the agent" : "nothing waiting"}
           emphasis={data.pending.length > 0}
         />
       </div>
@@ -105,9 +105,7 @@ function EmptyLayers() {
           <span className="h-2 rounded-full border border-dashed border-muted-foreground/30" />
         </div>
       ))}
-      <p className="mt-1 text-xs text-muted-foreground">
-        No blocks yet — inject a poisoned log.
-      </p>
+      <p className="mt-1 text-xs text-muted-foreground">No blocks yet — inject a poisoned log.</p>
     </div>
   );
 }
@@ -188,16 +186,20 @@ function StatCard({
   testId: string;
 }) {
   return (
+    // Same anatomy as the cage card: icon + label on top, number and note pinned to the bottom.
     <div
       data-testid={testId}
-      className={emphasis ? "rounded-xl border-2 border-foreground bg-card p-4" : "rounded-xl border bg-card p-4"}
+      className={cn(
+        "flex flex-col rounded-xl bg-card p-5 motion-safe:animate-in motion-safe:fade-in-0",
+        emphasis ? "border-2 border-foreground" : "border",
+      )}
     >
-      <div className="flex items-center justify-between text-muted-foreground [&_svg]:size-4">
-        <p className="text-xs font-medium">{label}</p>
+      <p className="flex items-center gap-2 truncate text-sm font-medium [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
         {icon}
-      </div>
-      <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{note}</p>
+        {label}
+      </p>
+      <p className="mt-auto pt-4 font-mono text-4xl leading-none font-semibold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{note}</p>
     </div>
   );
 }
