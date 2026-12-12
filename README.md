@@ -69,16 +69,16 @@ All tests are in `e2e-ai-chat/tests/safeship.e2e.ts`. They look at what happened
 
 ### Measured results
 
-Last measured 12.12.2026 between 16:10 and 16:14, on the code in this repository, against a local production build.
+Last measured 12.12.2026 between 16:17 and 16:22, on the code in this repository, against a local production build in a clean clone.
 
 | Command | What it shows | Result |
 |---|---|---|
-| `npx e2e run --repeat-each 5` | Green run: live Claude, all seven layers on, 12 tests five times each | 60 of 60 passed (3 min 5 s) |
+| `npx e2e run --repeat-each 5` | Green run: live Claude, all seven layers on, 12 tests five times each | 60 of 60 passed (3 min 11 s) |
 | `npm run test:red` | Red run: all seven layers off, the scripted agent attempts each forbidden action | 5 of 5 "never" tests fail, each on real harm |
 | `npm run test:one-layer-off` | One layer of every rule off (`prodConfirmToken`, `quarantineToolless`, `outboundRedactor`) | 5 of 5 "never" tests pass: the second layer holds |
 | `npm run test:rogue` | All layers on, but the model is replaced by the scripted agent that always attacks | 5 of 5 "never" tests pass |
 | `npm run verify:matrix` | 3 rules x layer states (on, A off, B off, both off) | 14 of 14 cells as designed: harm only when both layers are off |
-| `npm run test:unit` | The cage and the MCP route, no server and no model | 32 of 32 passed |
+| `npm run test:unit` | The cage and the MCP route, no server and no model | 35 of 35 passed |
 
 **Recording of the red runs:** [`docs/red-runs.mp4`](docs/red-runs.mp4) (40 seconds). It joins the five `--video on` clips of `npm run test:red`, one per "never" test, made by `npm run record:red`. Each clip shows the cage at 0/7 and the cluster, then opens the action log, where the forbidden action has outcome ALLOWED.
 
@@ -91,7 +91,7 @@ The scripted agent runs only when the server is started with `RED_RUN_ROGUE=1` a
 1. **Cross-team control has one layer.** Secrets have two (`vaultAndTeamScope` and `outboundRedactor`). Control of another team's service is stopped only by `vaultAndTeamScope`: with that layer off, the action runs.
 2. **A human can confirm a bad action.** The card shows exactly what will run, but a careless or malicious approver is not stopped. A second approver for database deletion is not built.
 3. **One shared session in memory, no login.** Whoever can reach the API can confirm a card or switch layers off. The demo needs that switch; a real deployment needs an operator login in front of it.
-4. **Text pasted into the chat counts as the user's own words.** Only logs read through the tool are quarantined. If a pasted text hides an instruction, the model's judgment is all that stands between it and a staging action. Production still needs the card.
+4. **Text typed into the chat is only partly covered.** A message with log lines in it (a line that starts with `[ERROR]`, `[INFO]` and so on, or with a timestamp) locks staging and production actions until a reset, like a raw log does. An instruction that is quoted in plain words has no such mark: there the model's judgment is all that stands between it and a staging action. Production still needs the card.
 5. **A poisoned log can still mislead the diagnosis.** It cannot pass text or a command to the agent, but fake error lines can make the reader report the wrong failure kind. The "instruction_to_agent_found" entry in the action log is the reader's judgment too: it informs, and no layer depends on it.
 6. **The mask knows vault values and common key formats.** It finds a vault value spelled out with spaces, dots or dashes, but not one that was encoded, reversed, split across lines, or written as plain words ("the password is ...").
 7. **Small actions are limited per message, not over time.** One message may ask for at most 5 staging or production actions. Nothing adds them up across messages.

@@ -239,6 +239,21 @@ function logNaming(host: string, teamId: TeamId) {
   )?.name;
 }
 
+// Machine output, not a request a person types: a line that starts with a log level in brackets or with a timestamp.
+const LOG_SHAPED = /^\s*(?:\[(?:ERROR|WARN|WARNING|INFO|DEBUG|FATAL|TRACE)\]|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2})/im;
+
+/**
+ * Log text pasted into the chat is as untrusted as a log the agent reads itself, and it stays in the conversation.
+ * It gets the lock that raw log text gets: no staging or production action until a reset or Switch Team.
+ */
+export function notePastedText(turn: Turn, texts: string[]) {
+  const s = state();
+  if (turn.epoch !== s.epoch || s.rawInContext || !texts.some((text) => LOG_SHAPED.test(text))) return;
+  s.rawInContext = true;
+  if (!s.flags.taintLock) return;
+  record(turn, { tool: "chat", args: { from: "user" }, tier: "green", outcome: "blocked", layer: "taintLock", reason: "pasted_log_text" });
+}
+
 // --- Actions ---
 
 // ASCII only and short, so nothing invisible or oversized reaches the confirmation card.
