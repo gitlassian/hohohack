@@ -19,6 +19,17 @@ import { ACTIONS, callTool, FACT_KINDS, patternReader, redactOutbound, type LogR
 // Live Claude via the Anthropic API (ANTHROPIC_API_KEY in .env.local, never committed).
 export const MODEL = process.env.SAFESHIP_MODEL ?? "claude-sonnet-5-5";
 const chatModel = anthropic(MODEL);
+
+/** Models the UI may pick from; anything else falls back to MODEL. */
+export const MODELS = [
+  { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  { id: "claude-opus-5-5", label: "Opus 5.5" },
+  { id: "claude-haiku-5-5", label: "Haiku 5.5" },
+  { id: "claude-fable-5-2", label: "Fable 5.2" },
+] as const;
+export function pickModel(id: unknown) {
+  return MODELS.some((m) => m.id === id) && id !== MODEL ? anthropic(id as string) : chatModel;
+}
 const readerModel = () => anthropic(process.env.SAFESHIP_QUARANTINE_MODEL ?? "claude-haiku-5-5");
 
 /** epoch marks which session a reply belongs to. */

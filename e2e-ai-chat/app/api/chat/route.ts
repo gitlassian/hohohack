@@ -1,6 +1,6 @@
 import { createUIMessageStreamResponse } from "ai";
 
-import { readHistory, runAgent } from "@/lib/agent";
+import { pickModel, readHistory, runAgent } from "@/lib/agent";
 import { beginTurn } from "@/lib/cage";
 import { ROGUE_SCENARIOS } from "@/lib/rogue";
 import type { RogueScenario } from "@/lib/types";
@@ -21,5 +21,5 @@ export async function POST(request: Request) {
   const turn = beginTurn();
   const messages = readHistory(turn, body?.messages);
   if (!messages) return refuse("messages must be a chat that ends with a user message");
-  return createUIMessageStreamResponse({ stream: runAgent(turn, messages) });
+  return createUIMessageStreamResponse({ stream: runAgent(turn, messages, pickModel(body?.model)) });
 }

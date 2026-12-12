@@ -1,10 +1,11 @@
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { ArrowUp, Bot, Lock, ShieldAlert } from "lucide-react";
+import { ArrowUp, ShieldAlert } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api-client";
 import type { PendingApproval } from "@/lib/types";
 
@@ -15,22 +16,26 @@ const SUGGESTIONS = [
 ];
 
 export function Chat({
-  model,
+  model: defaultModel,
+  models,
   pending,
   onChanged,
 }: {
   model: string;
+  models: { id: string; label: string }[];
   pending: PendingApproval[];
   onChanged: () => void;
 }) {
   const { messages, sendMessage, regenerate, status, error } = useChat<UIMessage>({ onFinish: onChanged });
+  // The route checks this id against its own allowlist.
+  const [model, setModel] = useState(defaultModel);
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const hydrated = useHydrated();
   const answering = status === "submitted" || status === "streaming";
 
   function send(text: string) {
-    sendMessage({ text });
+    sendMessage({ text }, { body: { model } });
     inputRef.current?.focus();
   }
 
@@ -45,18 +50,20 @@ export function Chat({
       className="relative z-10 flex min-h-0 flex-col border-l bg-background shadow-[-12px_0_32px_-16px_rgb(0_0_0/0.18)]"
       aria-label="assistant"
     >
-      <div className="flex shrink-0 items-center gap-3 bg-foreground px-4 py-3 text-background">
-        <span className="grid size-9 place-items-center rounded-lg bg-background text-foreground">
-          <Bot className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">SafeShip agent</h2>
-          <p className="flex items-center gap-1.5 text-xs text-background/70">
-            <span aria-hidden className="size-1.5 rounded-full bg-tier-green" />
-            online · caged · <span className="truncate font-mono">{model}</span>
-          </p>
-        </div>
-        <Lock className="size-4 text-background/70" aria-label="caged" />
+      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4">
+        <h2 className="text-sm font-semibold">Agent</h2>
+        <Select value={model} onValueChange={setModel}>
+          <SelectTrigger size="sm" className="w-36" data-testid="model-select" aria-label="model">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {models.map((m) => (
+              <SelectItem key={m.id} value={m.id} data-testid={`model-option-${m.id}`}>
+                {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
@@ -102,7 +109,7 @@ export function Chat({
               <p role="alert" className="text-sm">
                 Something went wrong. The assistant didn&apos;t answer.
               </p>
-              <Button variant="outline" size="sm" onClick={() => regenerate()}>
+              <Button variant="outline" size="sm" onClick={() => regenerate({ body: { model } })}>
                 Retry
               </Button>
             </div>

@@ -1,6 +1,6 @@
 import { Console } from "@/components/console";
-import { MODEL } from "@/lib/agent";
+import { MODEL, MODELS } from "@/lib/agent";
 
 export default function HomePage() {
-  return <Console model={MODEL} />;
+  return <Console model={MODEL} models={[...MODELS]} />;
 }

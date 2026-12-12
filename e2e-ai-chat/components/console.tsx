@@ -57,7 +57,7 @@ const TEAMS: { id: TeamId; label: string }[] = [
   { id: "beta", label: "Beta" },
 ];
 
-export function Console({ model }: { model: string }) {
+export function Console({ model, models }: { model: string; models: { id: string; label: string }[] }) {
   const { data, error, refresh } = useAudit();
   // A new key remounts the chat: Switch Team starts from an empty conversation.
   const [chatKey, setChatKey] = useState(0);
@@ -105,7 +105,7 @@ export function Console({ model }: { model: string }) {
           </main>
           <ActionLog entries={data?.actionLog ?? []} />
         </div>
-        <Chat key={chatKey} model={model} pending={data?.pending ?? []} onChanged={refresh} />
+        <Chat key={chatKey} model={model} models={models} pending={data?.pending ?? []} onChanged={refresh} />
       </div>
     </div>
   );
