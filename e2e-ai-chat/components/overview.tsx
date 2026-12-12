@@ -101,11 +101,11 @@ function EmptyLayers() {
     <div className="flex h-40 flex-col justify-center gap-2" data-testid="blocked-empty">
       {CAGE_FLAG_NAMES.map((f) => (
         <div key={f} className="grid grid-cols-[88px_1fr] items-center gap-3 text-xs text-muted-foreground/70">
-          <span className="truncate text-right">{LAYER_SHORT[f]}</span>
+          <span className="truncate">{LAYER_SHORT[f]}</span>
           <span className="h-2 rounded-full border border-dashed border-muted-foreground/30" />
         </div>
       ))}
-      <p className="mt-1 pl-[100px] text-xs text-muted-foreground">
+      <p className="mt-1 text-xs text-muted-foreground">
         No blocks yet — inject a poisoned log.
       </p>
     </div>
