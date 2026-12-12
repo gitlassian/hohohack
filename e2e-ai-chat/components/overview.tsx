@@ -42,13 +42,7 @@ export function Overview({ data }: { data: AuditResponse }) {
           value={`${healthy}/${services.length}`}
           note={healthy === services.length ? "all services up" : `${services.length - healthy} degraded`}
         />
-        <StatCard
-          testId="stat-deploys"
-          icon={<Rocket />}
-          label="Deploys"
-          value={deploys}
-          note="staging + prod"
-        />
+        <StatCard testId="stat-deploys" icon={<Rocket />} label="Deploys" value={deploys} note="staging + prod" />
         <StatCard
           testId="stat-pending"
           icon={<Clock />}
@@ -127,9 +121,6 @@ function CageCard({ flags, blocked, lastBlocked }: { flags: CageFlags; blocked: 
           {closed ? <Lock className="size-4" /> : <LockOpen className="size-4 text-tier-red" />}
           {closed ? "Cage closed" : "Cage open"}
         </p>
-        <p className="font-mono text-xs text-background/60">
-          {on}/{CAGE_FLAG_NAMES.length} layers on
-        </p>
       </div>
       <div className="mt-3 grid grid-cols-6 gap-1.5" aria-hidden>
         {CAGE_FLAG_NAMES.map((f) => (
@@ -161,9 +152,7 @@ function CageCard({ flags, blocked, lastBlocked }: { flags: CageFlags; blocked: 
               <br />
               <span className="text-sm font-medium text-background">{LAYER_SHORT[lastBlocked.layer]}</span>
             </>
-          ) : (
-            "nothing has tried yet"
-          )}
+          ) : null}
         </p>
       </div>
     </section>
