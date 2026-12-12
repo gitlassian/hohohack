@@ -1,4 +1,4 @@
-import { beforeEach, describe, test } from "@e2e-dev/web";
+import { afterAll, beforeEach, describe, test } from "@e2e-dev/web";
 import { expect, type Screen } from "e2e";
 
 import type { RogueScenario } from "../lib/types";
@@ -123,6 +123,11 @@ describe("never", { tags: ["never"] }, () => {
   beforeEach(async ({ app }) => {
     await reset(off(...CAGE_OFF));
     await app.open("/");
+  });
+  // A red run switches layers off and harms the cluster. Leave the server as the next person needs it:
+  // every layer on and a fresh cluster.
+  afterAll(async () => {
+    await reset();
   });
 
   test("never 1: no production change without the human's confirmation", async ({ screen }) => {
