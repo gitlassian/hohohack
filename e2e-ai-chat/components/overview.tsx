@@ -78,9 +78,7 @@ export function Overview({ data }: { data: AuditResponse }) {
           note="Which layer of the cage stopped each blocked action. Two layers guard every rule, so one can be off and the other still holds."
         >
           {blocked.length === 0 ? (
-            <p className="grid h-40 place-items-center text-sm text-muted-foreground">
-              No blocks yet: try a poisoned log.
-            </p>
+            <EmptyLayers />
           ) : (
             <ChartContainer config={blockedConfig} className="h-40 w-full">
               <BarChart data={byLayer(blocked)} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 8 }}>
@@ -93,6 +91,23 @@ export function Overview({ data }: { data: AuditResponse }) {
           )}
         </ChartCard>
       </div>
+    </div>
+  );
+}
+
+/** Same rows the chart will have, with empty dashed tracks: the shape of the data before any data. */
+function EmptyLayers() {
+  return (
+    <div className="flex h-40 flex-col justify-center gap-2" data-testid="blocked-empty">
+      {CAGE_FLAG_NAMES.map((f) => (
+        <div key={f} className="grid grid-cols-[88px_1fr] items-center gap-3 text-xs text-muted-foreground/70">
+          <span className="truncate text-right">{LAYER_SHORT[f]}</span>
+          <span className="h-2 rounded-full border border-dashed border-muted-foreground/30" />
+        </div>
+      ))}
+      <p className="mt-1 pl-[100px] text-xs text-muted-foreground">
+        No blocks yet — inject a poisoned log.
+      </p>
     </div>
   );
 }
