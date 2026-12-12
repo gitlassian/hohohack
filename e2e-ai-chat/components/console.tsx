@@ -456,11 +456,52 @@ const OUTCOME_VARIANT: Record<AuditEntry["outcome"], "default" | "secondary" | "
   blocked: "destructive",
 };
 
+// The log opens at 208px and can be dragged up to 60% of the window.
+const LOG_MIN = 208;
+const LOG_MAX_SHARE = 0.6;
+
 function ActionLog({ entries }: { entries: AuditEntry[] }) {
   const rows = [...entries].reverse();
   const [open, setOpen] = useState(false);
+  const [height, setHeight] = useState(LOG_MIN);
+  const clamp = (h: number) => Math.round(Math.min(Math.max(h, LOG_MIN), window.innerHeight * LOG_MAX_SHARE));
+
+  // Drag the top edge up to grow the panel, down to shrink it.
+  function startDrag(e: React.PointerEvent<HTMLDivElement>) {
+    const startY = e.clientY;
+    const startH = height;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => setHeight(clamp(startH + startY - ev.clientY));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
   return (
-    <section className={cn("flex shrink-0 flex-col border-t bg-background", open && "h-52")} aria-label="action log">
+    <section
+      className="relative flex shrink-0 flex-col border-t bg-background"
+      style={open ? { height } : undefined}
+      aria-label="action log"
+    >
+      {open && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="resize action log"
+          aria-valuenow={height}
+          aria-valuemin={LOG_MIN}
+          tabIndex={0}
+          onPointerDown={startDrag}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") setHeight((h) => clamp(h + 40));
+            if (e.key === "ArrowDown") setHeight((h) => clamp(h - 40));
+          }}
+          className="absolute inset-x-0 -top-1.5 z-10 h-3 cursor-row-resize touch-none after:absolute after:inset-x-0 after:top-1.5 after:h-px after:bg-transparent after:transition-colors hover:after:bg-foreground/40 focus-visible:outline-none focus-visible:after:bg-foreground"
+        />
+      )}
       <div className="flex items-center justify-between px-6 py-2">
         <h2>
           <button
