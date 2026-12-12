@@ -92,7 +92,7 @@ export function Console({ model, models }: { model: string; models: { id: string
         onReset={reset}
         onFlag={setFlag}
         agentOpen={showAgent}
-        onAgent={() => setAgentOpen(!showAgent)}
+        onAgent={() => setAgentOpen(true)}
       />
       <div
         className={cn(
@@ -199,16 +199,12 @@ function TopBar({
         <Button variant="outline" size="sm" onClick={onReset} disabled={!data} data-testid="reset-cluster">
           <RotateCcw /> Reset cluster
         </Button>
-        {/* Filled while the panel is closed, so the way back to the agent stays obvious. */}
-        <Button
-          variant={agentOpen ? "outline" : "default"}
-          size="sm"
-          onClick={onAgent}
-          aria-pressed={agentOpen}
-          data-testid="agent-open"
-        >
-          <Bot /> Agent
-        </Button>
+        {/* Only needed to bring the agent back; the panel closes with its own X. */}
+        {!agentOpen && (
+          <Button size="sm" onClick={onAgent} data-testid="agent-open">
+            <Bot /> Agent
+          </Button>
+        )}
       </div>
     </header>
   );

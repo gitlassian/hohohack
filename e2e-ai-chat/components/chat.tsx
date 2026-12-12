@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { ArrowUp, MessageSquare, PanelRightClose, ShieldAlert } from "lucide-react";
+import { ArrowUp, MessageSquare, ShieldAlert, X } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -74,8 +74,8 @@ export function Chat({
             ))}
           </SelectContent>
         </Select>
-        <Button variant="ghost" size="icon" aria-label="close agent" data-testid="agent-close" onClick={onClose}>
-          <PanelRightClose />
+        <Button variant="ghost" size="icon-sm" aria-label="close agent" data-testid="agent-close" onClick={onClose}>
+          <X />
         </Button>
       </div>
 
