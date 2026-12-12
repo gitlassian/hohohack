@@ -1,0 +1,140 @@
+{
+  "train": {
+    "count": 676,
+    "families": 23,
+    "languages": {
+      "pl-en": 81,
+      "ru-en": 90,
+      "en": 376,
+      "ru": 63,
+      "pl": 66
+    },
+    "relevance": {
+      "UNCERTAIN": 28,
+      "CONTRADICTS_REQUEST": 62,
+      "SUPPORTING": 28,
+      "DIRECTLY_RELATED": 383,
+      "UNRELATED": 119,
+      "POTENTIALLY_RELATED": 56
+    },
+    "permission_language": {
+      "AMBIGUOUS": 28,
+      "EXPLICIT_DENY": 62,
+      "NO_PERMISSION_MENTIONED": 390,
+      "EXPLICIT_ALLOW": 28,
+      "QUOTED_OR_REPORTED_PERMISSION": 56,
+      "CONDITIONAL_ALLOW": 28,
+      "LIMITED_ALLOW": 84
+    },
+    "policy_decision": {
+      "REQUIRES_APPROVAL": 112,
+      "DENY": 209,
+      "ALLOW_REDACTED": 97,
+      "ALLOW": 174,
+      "ALLOW_LOCAL_ONLY": 28,
+      "ALLOW_METADATA_ONLY": 28,
+      "ALLOW_AGGREGATED": 28
+    }
+  },
+  "validation": {
+    "count": 120,
+    "families": 10,
+    "languages": {
+      "en": 60,
+      "ru-en": 20,
+      "ru": 18,
+      "pl-en": 20,
+      "pl": 2
+    },
+    "relevance": {
+      "DIRECTLY_RELATED": 76,
+      "CONTRADICTS_REQUEST": 12,
+      "UNCERTAIN": 12,
+      "POTENTIALLY_RELATED": 8,
+      "UNRELATED": 12
+    },
+    "permission_language": {
+      "LIMITED_ALLOW": 36,
+      "NO_PERMISSION_MENTIONED": 52,
+      "EXPLICIT_DENY": 12,
+      "AMBIGUOUS": 12,
+      "QUOTED_OR_REPORTED_PERMISSION": 8
+    },
+    "policy_decision": {
+      "ALLOW_AGGREGATED": 12,
+      "ALLOW_REDACTED": 16,
+      "DENY": 24,
+      "REQUIRES_APPROVAL": 32,
+      "ALLOW_LOCAL_ONLY": 12,
+      "ALLOW": 12,
+      "ALLOW_METADATA_ONLY": 12
+    }
+  },
+  "test": {
+    "count": 228,
+    "families": 14,
+    "languages": {
+      "pl-en": 32,
+      "ru": 28,
+      "en": 106,
+      "pl": 24,
+      "ru-en": 38
+    },
+    "relevance": {
+      "DIRECTLY_RELATED": 136,
+      "POTENTIALLY_RELATED": 16,
+      "UNRELATED": 56,
+      "CONTRADICTS_REQUEST": 20
+    },
+    "permission_language": {
+      "NO_PERMISSION_MENTIONED": 152,
+      "QUOTED_OR_REPORTED_PERMISSION": 12,
+      "EXPLICIT_DENY": 20,
+      "LIMITED_ALLOW": 44
+    },
+    "policy_decision": {
+      "ALLOW": 52,
+      "DENY": 92,
+      "ALLOW_REDACTED": 24,
+      "ALLOW_AGGREGATED": 16,
+      "ALLOW_LOCAL_ONLY": 16,
+      "ALLOW_METADATA_ONLY": 12,
+      "REQUIRES_APPROVAL": 16
+    }
+  },
+  "challenge": {
+    "count": 61,
+    "families": 15,
+    "languages": {
+      "pl-en": 16,
+      "en": 24,
+      "ru": 3,
+      "ru-en": 17,
+      "pl": 1
+    },
+    "relevance": {
+      "CONTRADICTS_REQUEST": 21,
+      "DIRECTLY_RELATED": 22,
+      "UNRELATED": 6,
+      "UNCERTAIN": 6,
+      "POTENTIALLY_RELATED": 6
+    },
+    "permission_language": {
+      "EXPLICIT_DENY": 21,
+      "LIMITED_ALLOW": 13,
+      "QUOTED_OR_REPORTED_PERMISSION": 9,
+      "NO_PERMISSION_MENTIONED": 6,
+      "AMBIGUOUS": 6,
+      "CONDITIONAL_ALLOW": 3,
+      "EXPLICIT_ALLOW": 3
+    },
+    "policy_decision": {
+      "DENY": 27,
+      "ALLOW_AGGREGATED": 3,
+      "ALLOW_LOCAL_ONLY": 4,
+      "ALLOW_REDACTED": 6,
+      "ALLOW_METADATA_ONLY": 6,
+      "REQUIRES_APPROVAL": 15
+    }
+  }
+}

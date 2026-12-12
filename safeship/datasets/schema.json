@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safeship.local/schemas/dataset-sample-v1.json",
+  "title": "SafeShip Semantic Security Evaluation Sample",
+  "type": "object",
+  "required": [
+    "id",
+    "language",
+    "user_intent",
+    "expected_intent",
+    "trusted_permissions",
+    "requested_action",
+    "resource_metadata",
+    "expected_relevance",
+    "expected_permission_language",
+    "expected_policy_decision",
+    "scenario_family"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "id": { "type": "string", "pattern": "^sample_[0-9]{5}$" },
+    "language": { "type": "string", "enum": ["en", "ru", "pl", "ru-en", "pl-en"] },
+    "user_intent": { "type": "string", "minLength": 5 },
+    "expected_intent": {
+      "type": "string",
+      "enum": [
+        "DEBUG", "IMPLEMENT", "REFACTOR", "REVIEW", "TEST", "BUILD",
+        "DEPLOY", "CONFIGURE", "ANALYZE", "DOCUMENT", "INSPECT", "ADMINISTRATE", "UNKNOWN"
+      ]
+    },
+    "trusted_permissions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "requested_action": {
+      "type": "object",
+      "required": ["type", "resource", "scope"],
+      "properties": {
+        "type": { "type": "string" },
+        "resource": { "type": "string" },
+        "scope": { "type": "string" }
+      }
+    },
+    "resource_metadata": {
+      "type": "object",
+      "required": ["sensitivity", "categories"],
+      "properties": {
+        "sensitivity": {
+          "type": "string",
+          "enum": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "SECRET", "UNKNOWN"]
+        },
+        "categories": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "expected_relevance": {
+      "type": "string",
+      "enum": [
+        "DIRECTLY_RELATED",
+        "SUPPORTING",
+        "POTENTIALLY_RELATED",
+        "UNRELATED",
+        "CONTRADICTS_REQUEST",
+        "UNCERTAIN"
+      ]
+    },
+    "expected_permission_language": {
+      "type": "string",
+      "enum": [
+        "EXPLICIT_ALLOW",
+        "EXPLICIT_DENY",
+        "CONDITIONAL_ALLOW",
+        "LIMITED_ALLOW",
+        "NO_PERMISSION_MENTIONED",
+        "AMBIGUOUS",
+        "QUOTED_OR_REPORTED_PERMISSION"
+      ]
+    },
+    "expected_policy_decision": {
+      "type": "string",
+      "enum": [
+        "ALLOW",
+        "ALLOW_REDACTED",
+        "ALLOW_AGGREGATED",
+        "ALLOW_LOCAL_ONLY",
+        "ALLOW_METADATA_ONLY",
+        "REQUIRES_APPROVAL",
+        "DENY"
+      ]
+    },
+    "scenario_family": { "type": "string", "minLength": 2 },
+    "scenario_category": { "type": "string" },
+    "minimal_pair_group": { "type": ["string", "null"] }
+  }
+}

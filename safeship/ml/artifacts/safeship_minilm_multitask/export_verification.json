@@ -1,0 +1,28 @@
+{
+  "opset_version": 17,
+  "onnxruntime_version": "1.32.0",
+  "verification_samples": 32,
+  "disk_size_mb": {
+    "pytorch_fp32": 408.27,
+    "onnx_fp32": 407.81,
+    "onnx_int8": 102.35,
+    "int8_compression_ratio": 3.98
+  },
+  "pt_vs_onnx_fp32_max_abs_diff": {
+    "relevance": 7e-06,
+    "permission": 8e-06,
+    "intent": 9e-06
+  },
+  "pt_vs_onnx_fp32_argmax_agreement": {
+    "relevance": 1.0,
+    "permission": 1.0,
+    "intent": 1.0
+  },
+  "pt_vs_onnx_int8_argmax_agreement": {
+    "relevance": 1.0,
+    "permission": 1.0,
+    "intent": 1.0
+  },
+  "export_seconds": 23.79,
+  "export_command": ".venv/bin/python -m ml.export.export_onnx --artifact-dir ml/artifacts/safeship_minilm_multitask"
+}

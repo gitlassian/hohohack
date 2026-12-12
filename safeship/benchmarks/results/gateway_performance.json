@@ -1,0 +1,77 @@
+{
+  "classifier_model": "safeship-e5-small-probe-onnx-int8",
+  "classifier_version": "1.0.0",
+  "iterations": 50,
+  "without_safeship_source_read": {
+    "n": 50,
+    "p50_ms": 0.025,
+    "p95_ms": 0.036,
+    "p99_ms": 0.174,
+    "mean_ms": 0.032,
+    "min_ms": 0.024,
+    "max_ms": 0.286
+  },
+  "without_safeship_log_read": {
+    "n": 50,
+    "p50_ms": 0.024,
+    "p95_ms": 0.038,
+    "p99_ms": 0.139,
+    "mean_ms": 0.029,
+    "min_ms": 0.022,
+    "max_ms": 0.226
+  },
+  "policy_only_deterministic": {
+    "n": 50,
+    "p50_ms": 0.554,
+    "p95_ms": 0.859,
+    "p99_ms": 0.969,
+    "mean_ms": 0.597,
+    "min_ms": 0.463,
+    "max_ms": 1.035
+  },
+  "policy_plus_ml_eval_cold_cache": {
+    "n": 50,
+    "p50_ms": 45.137,
+    "p95_ms": 78.308,
+    "p99_ms": 98.712,
+    "mean_ms": 49.281,
+    "min_ms": 35.434,
+    "max_ms": 104.137
+  },
+  "ml_classifier_only_within_gateway": {
+    "n": 50,
+    "p50_ms": 43.602,
+    "p95_ms": 76.078,
+    "p99_ms": 96.138,
+    "mean_ms": 47.56,
+    "min_ms": 34.442,
+    "max_ms": 100.441
+  },
+  "full_e2e_ml_plus_redaction_audit_cold_cache": {
+    "n": 50,
+    "p50_ms": 41.253,
+    "p95_ms": 58.511,
+    "p99_ms": 67.982,
+    "mean_ms": 44.27,
+    "min_ms": 37.17,
+    "max_ms": 70.77
+  },
+  "warm_cache_policy_decision": {
+    "n": 50,
+    "p50_ms": 0.6,
+    "p95_ms": 0.66,
+    "p99_ms": 0.692,
+    "mean_ms": 0.605,
+    "min_ms": 0.552,
+    "max_ms": 0.709
+  },
+  "warm_cache_full_e2e_with_redaction": {
+    "n": 50,
+    "p50_ms": 1.148,
+    "p95_ms": 1.247,
+    "p99_ms": 1.507,
+    "mean_ms": 1.17,
+    "min_ms": 1.106,
+    "max_ms": 1.717
+  }
+}

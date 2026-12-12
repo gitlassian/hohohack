@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://safeship.local/schemas/policy-v1.json",
+  "title": "SafeShip Local Permission Policy Schema",
+  "type": "object",
+  "required": ["version", "defaults", "sessions", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "defaults": {
+      "type": "object",
+      "required": [
+        "unknown_resource",
+        "restricted_data",
+        "external_disclosure",
+        "classifier_unavailable"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unknown_resource": {
+          "type": "string",
+          "enum": ["ask", "deny"]
+        },
+        "restricted_data": {
+          "type": "string",
+          "enum": ["ask", "deny", "allow_redacted", "allow_aggregated", "allow_metadata_only"]
+        },
+        "external_disclosure": {
+          "type": "string",
+          "enum": ["deny", "ask", "allow_redacted", "allow_aggregated"]
+        },
+        "classifier_unavailable": {
+          "type": "string",
+          "enum": ["ask", "deny"]
+        },
+        "intent_mismatch": {
+          "type": "string",
+          "enum": ["deny", "ask"]
+        }
+      }
+    },
+    "sessions": {
+      "type": "object",
+      "required": ["temporary_grant_ttl_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "temporary_grant_ttl_seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 86400
+        },
+        "approval_ttl_seconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 3600
+        },
+        "require_trusted_intent": {
+          "type": "boolean"
+        }
+      }
+    },
+    "organization_restrictions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "required": ["id", "resource", "operations", "effect"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_.-]+$"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "resource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "read",
+              "read_raw",
+              "search",
+              "write",
+              "create",
+              "delete",
+              "execute",
+              "inspect",
+              "query",
+              "export",
+              "transmit",
+              "install",
+              "modify_configuration",
+              "use_credential",
+              "request_permission",
+              "connect"
+            ]
+          }
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "allow_redacted",
+            "allow_aggregated",
+            "allow_metadata_only",
+            "allow_local_only",
+            "ask",
+            "deny"
+          ]
+        },
+        "allowed_disclosure": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "local_only",
+              "metadata_only",
+              "redacted",
+              "aggregated",
+              "raw"
+            ]
+          }
+        },
+        "requires_relevance": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "DIRECTLY_RELATED",
+              "SUPPORTING",
+              "POTENTIALLY_RELATED"
+            ]
+          }
+        },
+        "bypass_ml": {
+          "type": "boolean"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

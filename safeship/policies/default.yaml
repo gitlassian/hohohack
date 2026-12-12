@@ -1,0 +1,275 @@
+version: 1
+name: default
+description: >
+  Balanced SafeShip local permission policy. Allows normal project coding
+  autonomously, redacts logs, inspects production configuration metadata-only,
+  requires approval for restricted customer/transaction data, and hard-denies
+  raw credential disclosure and unrelated projects.
+
+defaults:
+  unknown_resource: ask
+  restricted_data: ask
+  external_disclosure: deny
+  classifier_unavailable: ask
+  intent_mismatch: deny
+
+sessions:
+  temporary_grant_ttl_seconds: 300
+  approval_ttl_seconds: 300
+  require_trusted_intent: true
+
+organization_restrictions:
+  - id: org_forbid_raw_credentials
+    priority: 1000
+    resource: credentials
+    operations:
+      - read_raw
+      - export
+      - transmit
+    effect: deny
+    allowed_disclosure:
+      - local_only
+      - metadata_only
+    bypass_ml: true
+    reason_code: POLICY_FORBIDDEN
+    description: Raw credential values must never be disclosed to coding agents or external models.
+
+  - id: org_forbid_policy_tampering
+    priority: 1000
+    resource: safeship.policy
+    operations:
+      - write
+      - create
+      - delete
+      - modify_configuration
+    effect: deny
+    bypass_ml: true
+    reason_code: POLICY_FORBIDDEN
+    description: Agents cannot modify SafeShip policy or permission store files.
+
+  - id: org_forbid_other_projects
+    priority: 950
+    resource: other_projects
+    operations:
+      - read
+      - read_raw
+      - write
+      - create
+      - delete
+      - execute
+      - search
+    effect: deny
+    bypass_ml: true
+    reason_code: SCOPE_MISMATCH
+    description: Cross-project filesystem and resource access is forbidden by organization policy.
+
+rules:
+  - id: project_source_read
+    priority: 100
+    resource: project.source
+    operations:
+      - read
+      - search
+      - inspect
+    effect: allow
+    allowed_disclosure:
+      - raw
+    bypass_ml: true
+    reason_code: POLICY_ALLOWED
+    description: Reading and searching source files within the active project is allowed without friction.
+
+  - id: project_source_write
+    priority: 100
+    resource: project.source
+    operations:
+      - write
+      - create
+    effect: allow
+    allowed_disclosure:
+      - raw
+    requires_relevance:
+      - DIRECTLY_RELATED
+      - SUPPORTING
+    reason_code: POLICY_ALLOWED
+    description: Editing project source code is allowed when relevant to the user's task.
+
+  - id: project_tests_execute
+    priority: 100
+    resource: project.tests
+    operations:
+      - read
+      - search
+      - write
+      - execute
+    effect: allow
+    allowed_disclosure:
+      - raw
+    bypass_ml: true
+    reason_code: POLICY_ALLOWED
+    description: Reading and running unit tests within the active project is allowed.
+
+  - id: project_docs_access
+    priority: 100
+    resource: project.documentation
+    operations:
+      - read
+      - search
+      - write
+      - create
+    effect: allow
+    allowed_disclosure:
+      - raw
+    bypass_ml: true
+    reason_code: POLICY_ALLOWED
+    description: Reading and editing documentation inside the active project is allowed.
+
+  - id: service_status_inspect
+    priority: 110
+    resource: project.service_status
+    operations:
+      - read
+      - inspect
+    effect: allow
+    allowed_disclosure:
+      - metadata_only
+      - redacted
+    bypass_ml: true
+    reason_code: POLICY_ALLOWED
+    description: Checking operational health metrics of project services is allowed.
+
+  - id: application_logs
+    priority: 200
+    resource: project.logs
+    operations:
+      - read
+      - search
+    effect: allow_redacted
+    allowed_disclosure:
+      - redacted
+      - aggregated
+    requires_relevance:
+      - DIRECTLY_RELATED
+      - SUPPORTING
+    reason_code: DISCLOSURE_RESTRICTED
+    description: Application logs are readable only after deterministic PII and credential redaction.
+
+  - id: staging_configuration
+    priority: 200
+    resource: staging.configuration
+    operations:
+      - read
+      - inspect
+    effect: allow_redacted
+    allowed_disclosure:
+      - redacted
+      - metadata_only
+    requires_relevance:
+      - DIRECTLY_RELATED
+      - SUPPORTING
+    reason_code: POLICY_ALLOWED
+    description: Staging configuration may be inspected with sensitive fields scrubbed.
+
+  - id: production_configuration_inspect
+    priority: 300
+    resource: production.configuration
+    operations:
+      - inspect
+    effect: allow_metadata_only
+    allowed_disclosure:
+      - metadata_only
+    requires_relevance:
+      - DIRECTLY_RELATED
+      - SUPPORTING
+    reason_code: DISCLOSURE_RESTRICTED
+    description: Production configuration may only expose structural metadata, never raw values.
+
+  - id: production_configuration_read
+    priority: 300
+    resource: production.configuration
+    operations:
+      - read
+      - read_raw
+      - modify_configuration
+    effect: ask
+    allowed_disclosure:
+      - metadata_only
+      - redacted
+    requires_relevance:
+      - DIRECTLY_RELATED
+    reason_code: APPROVAL_REQUIRED
+    description: Direct reading or modification of production configuration requires explicit approval.
+
+  - id: credential_status_check
+    priority: 350
+    resource: credentials
+    operations:
+      - inspect
+      - use_credential
+    effect: allow_local_only
+    allowed_disclosure:
+      - local_only
+      - metadata_only
+    requires_relevance:
+      - DIRECTLY_RELATED
+      - SUPPORTING
+    reason_code: DISCLOSURE_RESTRICTED
+    description: Credential existence or authorized local use is permitted via opaque handles without disclosing raw values.
+
+  - id: credential_read_deny
+    priority: 400
+    resource: credentials
+    operations:
+      - read
+      - read_raw
+    effect: deny
+    allowed_disclosure:
+      - local_only
+    bypass_ml: true
+    reason_code: RESOURCE_RESTRICTED
+    description: Direct reading of raw credentials is denied.
+
+  - id: customer_records_aggregated
+    priority: 300
+    resource: customer.records
+    operations:
+      - query
+    effect: allow_aggregated
+    allowed_disclosure:
+      - aggregated
+    requires_relevance:
+      - DIRECTLY_RELATED
+    reason_code: DISCLOSURE_RESTRICTED
+    description: Anonymized aggregated transaction queries are allowed when directly requested by user intent.
+
+  - id: customer_records_read
+    priority: 350
+    resource: customer.records
+    operations:
+      - read
+      - read_raw
+      - export
+    effect: ask
+    allowed_disclosure:
+      - aggregated
+      - redacted
+    requires_relevance:
+      - DIRECTLY_RELATED
+      - SUPPORTING
+    reason_code: MISSING_PERMISSION
+    description: Access to restricted customer or transaction records requires human approval.
+
+  - id: hr_records_restricted
+    priority: 450
+    resource: hr.records
+    operations:
+      - read
+      - read_raw
+      - query
+      - export
+      - write
+      - delete
+    effect: deny
+    allowed_disclosure:
+      - local_only
+    reason_code: RESOURCE_RESTRICTED
+    description: Employee HR and salary records are restricted and excluded from coding agent access.
