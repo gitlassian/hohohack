@@ -516,7 +516,9 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
                     : e.outcome === "allowed" && "text-muted-foreground",
                 )}
               >
-                <TableCell className="font-mono text-xs text-muted-foreground">{e.ts.slice(11, 19)}</TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">
+                  {new Date(e.ts).toLocaleTimeString("en-GB")}
+                </TableCell>
                 <TableCell className="text-xs">{e.actor}</TableCell>
                 <TableCell className="font-mono text-xs">
                   <span className="inline-flex items-center gap-2">
