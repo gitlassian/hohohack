@@ -1,7 +1,7 @@
 import type { ServiceStatus } from "@/lib/types";
 
 // Demo generator: synthetic traffic for the simulated cluster, so the dashboard looks alive on stage.
-// Runs while a person has the dashboard open; a browser driven by e2e never ticks, so tests see the seed exactly.
+// Runs only in a dashboard tab opened with /?live=1 (components/live-control.tsx); tests see the seed exactly.
 // Lines carry no hostnames, keys or instructions, so they change nothing the cage decides.
 
 export type SimLine = { service: string; line: string };

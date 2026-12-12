@@ -279,10 +279,11 @@ export function ChartCard({ title, note, children }: { title: string; note: stri
   );
 }
 
-/** Jobs per minute from the demo traffic generator (GET /api/sim), polled like the audit. */
+/** Jobs per minute from the demo traffic generator (GET /api/sim), polled like the audit. Only with /?live=1. */
 function useTraffic() {
   const [traffic, setTraffic] = useState<Record<string, number>>({});
   useEffect(() => {
+    if (new URLSearchParams(location.search).get("live") !== "1") return;
     const load = () =>
       fetch("/api/sim", { cache: "no-store" })
         .then((r) => r.json())

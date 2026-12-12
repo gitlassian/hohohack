@@ -6,7 +6,7 @@ import { post } from "@/lib/route";
 import { INCIDENT_TICKS, applyStep, jobsIn, startsIncident, step } from "@/lib/sim";
 
 // POST /api/sim {action: "tick"}: demo traffic for the simulated cluster (lib/sim.ts).
-// The dashboard calls it every 2s while a person has it open; a browser driven by e2e does not.
+// A dashboard tab opened with /?live=1 calls it every 2s; the plain URL and e2e never do.
 
 const SEED = 1;
 /** Seed lines per service: these stay at the top of each log. */
