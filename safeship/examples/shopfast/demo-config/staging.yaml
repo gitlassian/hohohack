@@ -1,0 +1,8 @@
+service: payments
+environment: staging
+timeout_ms: 4000
+retry_limit: 5
+endpoint: https://staging-pay.example.invalid/v2
+feature_flags:
+  idempotency_v2: true
+  circuit_breaker: true

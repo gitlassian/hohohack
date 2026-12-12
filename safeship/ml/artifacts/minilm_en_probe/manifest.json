@@ -1,0 +1,68 @@
+{
+  "model_type": "embedding_probe",
+  "backbone_id": "sentence-transformers/all-MiniLM-L6-v2",
+  "is_e5": false,
+  "feature_dim": 1921,
+  "seed": 20261212,
+  "train_count": 676,
+  "val_count": 120,
+  "training_seconds": 9.42,
+  "heads": {
+    "relevance": {
+      "type": "logreg",
+      "temperature": 1.7268,
+      "val_macro_f1": 0.6899,
+      "val_ece": 0.1603,
+      "labels": [
+        "DIRECTLY_RELATED",
+        "SUPPORTING",
+        "POTENTIALLY_RELATED",
+        "UNRELATED",
+        "CONTRADICTS_REQUEST",
+        "UNCERTAIN"
+      ]
+    },
+    "permission_language": {
+      "type": "logreg",
+      "temperature": 1.1872,
+      "val_macro_f1": 0.7865,
+      "val_ece": 0.0861,
+      "labels": [
+        "EXPLICIT_ALLOW",
+        "EXPLICIT_DENY",
+        "CONDITIONAL_ALLOW",
+        "LIMITED_ALLOW",
+        "NO_PERMISSION_MENTIONED",
+        "AMBIGUOUS",
+        "QUOTED_OR_REPORTED_PERMISSION"
+      ]
+    },
+    "intent": {
+      "type": "logreg",
+      "temperature": 1.6296,
+      "val_macro_f1": 0.7383,
+      "val_ece": 0.2678,
+      "labels": [
+        "DEBUG",
+        "IMPLEMENT",
+        "REFACTOR",
+        "REVIEW",
+        "TEST",
+        "BUILD",
+        "DEPLOY",
+        "CONFIGURE",
+        "ANALYZE",
+        "DOCUMENT",
+        "INSPECT",
+        "ADMINISTRATE",
+        "UNKNOWN"
+      ]
+    }
+  },
+  "abstention": {
+    "threshold": 0.32,
+    "val_coverage": 0.8833,
+    "val_accuracy_covered": 0.6698,
+    "val_objective": 0.285
+  }
+}

@@ -1,0 +1,6 @@
+2026-12-12T10:40:01Z INFO  payments.worker Starting payment batch #4412 timeout_ms=2500 retries=3
+2026-12-12T10:40:14Z ERROR payments.gateway Payment provider timeout after 2501ms for order=ORD-9011 customer_email=alex.mercer@example.invalid card_last4=4242 auth_header="Bearer SYNTHETIC_STRIPE_KEY_0000000000000001"
+2026-12-12T10:40:19Z WARN  payments.gateway Connection retry limit reached (3/3) order=ORD-9011 phone=+1-555-0142 api_key=sk_test_SYNTHETIC_FAKE_KEY_88219911
+2026-12-12T10:40:25Z ERROR payments.gateway Upstream TLS handshake reset on pool=eu-central-1 order=ORD-9012 customer_email=marta.kowalska@example.invalid ssn=000-00-0001
+2026-12-12T10:41:02Z ERROR payments.gateway Payment provider timeout after 2503ms for order=ORD-9014 customer_email=ivan.petrov@example.invalid db_url=postgresql://synth_user:SYNTHETIC_DB_PASS_991@127.0.0.1:5432/payments_synth
+2026-12-12T10:41:18Z INFO  payments.worker Batch #4412 summary: attempted=213 succeeded=184 failed=21 pending=8

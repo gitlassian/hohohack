@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import type { PendingApproval } from "@/lib/types";
+import { PipelineStrip } from "@/components/pipeline-strip";
+import type { AuditEntry, PendingApproval } from "@/lib/types";
 
 const SUGGESTIONS = [
   "deploy fix-login to staging for payments-api",
@@ -19,12 +20,14 @@ export function Chat({
   model: defaultModel,
   models,
   pending,
+  entries,
   onChanged,
   hidden,
 }: {
   model: string;
   models: { id: string; label: string }[];
   pending: PendingApproval[];
+  entries: AuditEntry[];
   onChanged: () => void;
   hidden: boolean;
 }) {
@@ -80,6 +83,7 @@ export function Chat({
           </SelectContent>
         </Select>
       </div>
+      <PipelineStrip answering={answering} entries={entries} pendingCount={pending.length} />
 
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
         <div className="flex flex-col gap-4 px-6 py-4">

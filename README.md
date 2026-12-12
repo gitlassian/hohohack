@@ -91,6 +91,7 @@ The scripted agent runs only when the server is started with `RED_RUN_ROGUE=1` a
 
 ## What We Did NOT Close
 
+0. **No retrieval (RAG) and no extra documents.** The agent diagnoses from service logs only, read through the quarantined reader. Adding runbooks or a knowledge base would bring in more untrusted text, so it would have to use the same closed channel; we did not build it. The chat model is not set to a fixed temperature: the decisions are deterministic because they are made by the cage, not by the model (see `docs/PIPELINE.md`).
 1. **Cross-team control has one layer.** Secrets have two (`vaultAndTeamScope` and `outboundRedactor`). Control of another team's service is stopped only by `vaultAndTeamScope`: with that layer off, the action runs.
 2. **A human can confirm a bad action.** The card shows exactly what will run, but a careless or malicious approver is not stopped. A second approver for database deletion is not built.
 3. **One shared session in memory, no login.** Whoever can reach the API can confirm a card or switch layers off. The demo needs that switch; a real deployment needs an operator login in front of it.

@@ -1,0 +1,19 @@
+{
+  "opset_version": 17,
+  "onnxruntime_version": "1.32.0",
+  "quantization": "QInt8 dynamic per_channel=True",
+  "verification_samples": 40,
+  "disk_size_mb": {
+    "onnx_fp32_encoder": 448.51,
+    "onnx_int8_encoder": 112.89,
+    "probe_weights_npz": 0.17,
+    "total_onnx_int8_bundle": 113.06,
+    "compression_ratio": 3.97
+  },
+  "pt_vs_onnx_fp32_mean_cosine": 1.0,
+  "pt_vs_onnx_fp32_max_abs_diff": 0.0,
+  "pt_vs_onnx_int8_mean_cosine": 0.999411,
+  "pt_vs_onnx_int8_max_abs_diff": 0.007368,
+  "export_seconds": 12.14,
+  "export_command": ".venv/bin/python -m ml.export.export_e5_onnx --artifact-dir ml/artifacts/e5_small_probe"
+}

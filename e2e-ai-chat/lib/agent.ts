@@ -164,10 +164,15 @@ function maskText(turn: Turn) {
  */
 function actionLog() {
   const done = snapshot()
-    .actionLog.filter((entry) => Object.hasOwn(ACTIONS, entry.tool))
-    .slice(-20)
+    .actionLog.filter(
+      (entry) =>
+        Object.hasOwn(ACTIONS, entry.tool) &&
+        // One read_logs adds "blocked" rows about withheld lines; the model counts them as extra, failed reads.
+        !(entry.tool === "read_logs" && entry.outcome === "blocked" && entry.layer === "quarantineToolless"),
+    )
+    .slice(-200)
     .map(({ actor, tool, args, outcome, reason }) => JSON.stringify({ actor, tool, args, outcome, reason }));
-  return `Action log before the user's last message, oldest first. Earlier tool calls are not shown in the chat, only here. These actions are finished: do not run one again unless the last message asks for it.
+  return `Action log before the user's last message, oldest first. Earlier tool calls are not shown in the chat, only here. An outcome of "allowed" or "confirmed" means the action ran successfully. These actions are finished: do not run one again unless the last message asks for it.
 ${done.join("\n") || "(empty)"}`;
 }
 

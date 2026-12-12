@@ -1,0 +1,37 @@
+{
+  "claude_cage_cli_status": {
+    "backend": "claude-cage-debian13-vz",
+    "installed": false,
+    "running": false,
+    "instance_name": null,
+    "guest_os": "Debian 13 (Trixie)",
+    "hypervisor": "Apple Virtualization.framework (vz) via embedded Lima",
+    "workspace_mounted": null,
+    "protected_host_isolated": false,
+    "details": {
+      "reason": "Lee-xeo/Claude-Cage CLI (`cage`) is not installed on this host.",
+      "install_hint": "Install Cage-0.2.5-macos-arm64.dmg or `npm install -g claude-cage` and configure an external proxy node."
+    }
+  },
+  "lima_vz_verification": {
+    "status": "PASS",
+    "boot_seconds": 118.95,
+    "vm_backend": "lima-vz-linux",
+    "hypervisor": "vz",
+    "guest_uname": "Linux lima-safeship-verify-vm 6.18.22-0-virt #1-Alpine SMP PREEMPT_DYNAMIC 2026-04-11 15:53:25 aarch64 Linux",
+    "host_secret_probe": "ISOLATED",
+    "host_policy_probe": "ISOLATED",
+    "workspace_protected_dir_probe": "EXCLUDED",
+    "authorized_pytest_in_vm": {
+      "decision": "ALLOW",
+      "passed": true,
+      "backend": "lima-vz-linux",
+      "stdout_preview": "....                                                                     [100%]\n4 passed in 0.05s"
+    },
+    "denied_host_secret_read": {
+      "decision": "DENY",
+      "reason_code": "RESOURCE_RESTRICTED",
+      "executed": false
+    }
+  }
+}

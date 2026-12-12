@@ -1,0 +1,30 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.safeship/
+*.db
+*.db-wal
+*.db-shm
+*.sock
+ml/artifacts/*.onnx
+ml/artifacts/*.bin
+ml/artifacts/*.safetensors
+ml/artifacts/checkpoints/
+.DS_Store
+
+# Rebuild large third-party encoders and tokenizers locally.
+ml/artifacts/**/*.onnx
+ml/artifacts/**/*.onnx.data
+ml/artifacts/**/*.pt
+ml/artifacts/**/*.bin
+ml/artifacts/**/*.safetensors
+ml/artifacts/**/tokenizer/
+
+# Required synthetic ShopFast fixtures, not runtime logs.
+!examples/shopfast/demo-logs/payments-poisoned.log
+!examples/shopfast/demo-logs/payments-prod.log
