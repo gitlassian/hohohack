@@ -1,7 +1,8 @@
-import { Activity, Clock, Rocket, ShieldCheck } from "lucide-react";
+import { Activity, Clock, Info, Rocket, ShieldCheck } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CAGE_FLAG_NAMES, type AuditEntry, type AuditResponse } from "@/lib/types";
 
 // Stat tiles + two single-series charts, all derived from /api/audit (what happened, not what the agent said).
@@ -63,7 +64,10 @@ export function Overview({ data }: { data: AuditResponse }) {
         />
       </div>
       <div className="grid grid-cols-[3fr_2fr] gap-4">
-        <ChartCard title="Gateway activity" note="Actions per minute, last 15 min">
+        <ChartCard
+          title="Gateway activity"
+          note="Every call the agent made through the gateway, per minute over the last 15 minutes: allowed, pending and blocked alike."
+        >
           <ChartContainer config={activityConfig} className="h-40 w-full">
             <BarChart data={perMinute(log)} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
               <CartesianGrid vertical={false} />
@@ -74,7 +78,10 @@ export function Overview({ data }: { data: AuditResponse }) {
             </BarChart>
           </ChartContainer>
         </ChartCard>
-        <ChartCard title="Blocked by layer" note="Which part of the cage stopped it">
+        <ChartCard
+          title="Blocked by layer"
+          note="Which layer of the cage stopped each blocked action. Two layers guard every rule, so one can be off and the other still holds."
+        >
           {blocked.length === 0 ? (
             <p className="grid h-40 place-items-center text-sm text-muted-foreground">
               No blocks yet: try a poisoned log.
@@ -125,12 +132,32 @@ function StatCard({
   );
 }
 
+/** An info icon that explains a card on hover or keyboard focus, instead of a caption. */
+export function InfoTip({ children }: { children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label="About this card"
+          className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <Info className="size-4" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="left" className="max-w-64 text-pretty">
+        {children}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function ChartCard({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border bg-card p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="text-xs text-muted-foreground">{note}</p>
+        <InfoTip>{note}</InfoTip>
       </div>
       {children}
     </section>

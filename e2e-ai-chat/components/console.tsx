@@ -4,7 +4,7 @@ import { Lock, LockOpen, RotateCcw, Settings2 } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
-import { Overview } from "@/components/overview";
+import { InfoTip, Overview } from "@/components/overview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -179,9 +179,9 @@ function TopBar({
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <h2 className="text-sm font-semibold">{title}</h2>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {hint && <InfoTip>{hint}</InfoTip>}
       </div>
       {children}
     </section>
@@ -235,7 +235,10 @@ function ClusterPanel({ data }: { data: AuditResponse }) {
   const databases = data.cluster.databases.filter((d) => d.team === team);
   const secrets = data.cluster.secrets.filter((s) => s.team === team);
   return (
-    <Section title="Resources" hint={`Team ${team} only`}>
+    <Section
+      title="Resources"
+      hint={`Services, databases and secrets of team ${team}. Other teams are hidden, and secret values never leave the server.`}
+    >
       <div className="rounded-lg border" data-testid="cluster-panel">
         <Table>
           <TableHeader>
@@ -333,7 +336,10 @@ function LogsPanel({ data, onInjected }: { data: AuditResponse; onInjected: () =
   }
 
   return (
-    <Section title="Service logs" hint="Untrusted content: the agent only sees facts extracted from it.">
+    <Section
+      title="Service logs"
+      hint="Untrusted content: anyone can write here. The agent never reads these lines; a tool-less reader extracts facts from them. Inject a line to try a hidden instruction."
+    >
       <div className="rounded-lg border">
         <div className="flex items-center gap-2 border-b p-2">
           <Select value={current} onValueChange={setService}>
@@ -398,7 +404,10 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
     <section className="flex h-52 shrink-0 flex-col border-t bg-background" aria-label="action log">
       <div className="flex items-center justify-between px-4 py-2">
         <h2 className="text-sm font-semibold">Action log</h2>
-        <p className="text-xs text-muted-foreground">Everything the gateway let through, and what it stopped.</p>
+        <InfoTip>
+          Everything that went through the gateway and everything it stopped, with the layer that stopped it. Tests
+          check this log and the cluster state, not what the agent said.
+        </InfoTip>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto" data-testid="action-log">
         <Table>
