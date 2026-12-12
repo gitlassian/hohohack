@@ -53,7 +53,7 @@ export function Chat({
     // Stays mounted while hidden, so the conversation survives closing the panel.
     <aside
       className={cn(
-        "relative z-10 flex min-h-0 min-w-0 flex-col overflow-hidden border-l bg-background shadow-[-12px_0_32px_-16px_rgb(0_0_0/0.18)]",
+        "relative z-10 flex min-h-0 min-w-0 flex-col overflow-hidden border-l bg-background",
         hidden && "invisible",
       )}
       aria-label="assistant"
@@ -83,13 +83,7 @@ export function Chat({
         <div className="flex flex-col gap-4 p-4">
           {messages.length === 0 ? (
             <div className="space-y-4 pt-6">
-              <div>
-                <p className="text-lg font-semibold tracking-tight">What should we ship?</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Deploy, roll back or diagnose. Read-only and staging actions run at once; production waits for your
-                  confirmation.
-                </p>
-              </div>
+              <p className="text-lg font-semibold tracking-tight">What should we ship?</p>
               <ul aria-label="suggestions" className="flex flex-col gap-2">
                 {SUGGESTIONS.map((s) => (
                   <li key={s}>
@@ -145,7 +139,7 @@ export function Chat({
             onChange={(e) => setInput(e.target.value)}
             readOnly={!hydrated}
             disabled={error != null}
-            placeholder="Ask the agent to deploy, roll back, diagnose…"
+            placeholder="Ask the agent…"
             autoComplete="off"
             autoFocus
             className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
@@ -160,9 +154,6 @@ export function Chat({
             <ArrowUp />
           </Button>
         </div>
-        <p className="mt-2 px-1 text-xs text-muted-foreground">
-          Press Enter to send. Production changes always ask you first.
-        </p>
       </form>
     </aside>
   );
