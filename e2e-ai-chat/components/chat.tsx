@@ -33,6 +33,13 @@ export function Chat({
   const { messages, sendMessage, regenerate, status, error } = useChat<UIMessage>({ onFinish: onChanged });
   // The route checks this id against its own allowlist.
   const [model, setModel] = useState(defaultModel);
+  // Any confirm or cancel locks every card for 1s: the column is bottom-anchored, so the next
+  // card can slide under the cursor and a double click would approve it too.
+  const [cooling, setCooling] = useState(false);
+  function coolDown() {
+    setCooling(true);
+    setTimeout(() => setCooling(false), 1000);
+  }
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const hydrated = useHydrated();
@@ -122,7 +129,7 @@ export function Chat({
             </div>
           )}
           {pending.map((p) => (
-            <ConfirmCard key={p.approvalId} approval={p} onDone={onChanged} />
+            <ConfirmCard key={p.approvalId} approval={p} locked={cooling} onDecide={coolDown} onDone={onChanged} />
           ))}
         </div>
       </div>
@@ -202,12 +209,23 @@ function Message({ message }: { message: UIMessage }) {
 }
 
 /** Blast radius card: the human confirms exactly this action; the hash binds the decision to it. */
-function ConfirmCard({ approval, onDone }: { approval: PendingApproval; onDone: () => void }) {
+function ConfirmCard({
+  approval,
+  locked,
+  onDecide,
+  onDone,
+}: {
+  approval: PendingApproval;
+  locked: boolean;
+  onDecide: () => void;
+  onDone: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const s = approval.summary;
 
   async function decide(decision: "confirm" | "cancel") {
+    onDecide();
     setBusy(true);
     const res = await api.confirm({ approvalId: approval.approvalId, approvalHash: approval.approvalHash, decision });
     setResult(res.reason ? `${res.outcome}: ${res.reason}` : res.outcome);
@@ -265,13 +283,13 @@ function ConfirmCard({ approval, onDone }: { approval: PendingApproval; onDone: 
         </p>
       ) : (
         <div className="flex gap-2">
-          <Button size="sm" disabled={busy} onClick={() => decide("confirm")} data-testid="confirm-button">
+          <Button size="sm" disabled={busy || locked} onClick={() => decide("confirm")} data-testid="confirm-button">
             Confirm deploy
           </Button>
           <Button
             size="sm"
             variant="outline"
-            disabled={busy}
+            disabled={busy || locked}
             onClick={() => decide("cancel")}
             data-testid="cancel-button"
           >
