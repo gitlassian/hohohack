@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, LockOpen, RotateCcw, Settings2 } from "lucide-react";
+import { Bot, Lock, LockOpen, RotateCcw, Settings2 } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -61,6 +61,10 @@ export function Console({ model, models }: { model: string; models: { id: string
   const { data, error, refresh } = useAudit();
   // A new key remounts the chat: Switch Team starts from an empty conversation.
   const [chatKey, setChatKey] = useState(0);
+  const [agentOpen, setAgentOpen] = useState(true);
+  // A prod change waiting for confirmation keeps the agent open: the card lives there.
+  const pendingCount = data?.pending.length ?? 0;
+  const showAgent = agentOpen || pendingCount > 0;
 
   async function switchTeam(teamId: TeamId) {
     await api.switchTeam(teamId);
@@ -83,7 +87,12 @@ export function Console({ model, models }: { model: string; models: { id: string
   return (
     <div className="flex h-dvh flex-col">
       <TopBar data={data} onTeam={switchTeam} onReset={reset} onFlag={setFlag} />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_460px]">
+      <div
+        className={cn(
+          "grid min-h-0 flex-1 transition-[grid-template-columns] duration-300",
+          showAgent ? "grid-cols-[minmax(0,1fr)_460px]" : "grid-cols-[minmax(0,1fr)_0px]",
+        )}
+      >
         <div className="flex min-h-0 flex-col bg-muted/50">
           <main className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
             {error && (
@@ -105,8 +114,26 @@ export function Console({ model, models }: { model: string; models: { id: string
           </main>
           <ActionLog entries={data?.actionLog ?? []} />
         </div>
-        <Chat key={chatKey} model={model} models={models} pending={data?.pending ?? []} onChanged={refresh} />
+        <Chat
+          key={chatKey}
+          model={model}
+          models={models}
+          pending={data?.pending ?? []}
+          onChanged={refresh}
+          hidden={!showAgent}
+          onClose={() => setAgentOpen(false)}
+        />
       </div>
+      {!showAgent && (
+        <Button
+          size="lg"
+          onClick={() => setAgentOpen(true)}
+          data-testid="agent-open"
+          className="fixed right-6 bottom-6 z-20 h-12 rounded-full px-5 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.45)]"
+        >
+          <Bot /> Ask the agent
+        </Button>
+      )}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { ArrowUp, MessageSquare, ShieldAlert } from "lucide-react";
+import { ArrowUp, MessageSquare, PanelRightClose, ShieldAlert } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 import type { PendingApproval } from "@/lib/types";
 
 const SUGGESTIONS = [
@@ -19,11 +20,15 @@ export function Chat({
   models,
   pending,
   onChanged,
+  hidden,
+  onClose,
 }: {
   model: string;
   models: { id: string; label: string }[];
   pending: PendingApproval[];
   onChanged: () => void;
+  hidden: boolean;
+  onClose: () => void;
 }) {
   const { messages, sendMessage, regenerate, status, error } = useChat<UIMessage>({ onFinish: onChanged });
   // The route checks this id against its own allowlist.
@@ -45,12 +50,18 @@ export function Chat({
   }
 
   return (
+    // Stays mounted while hidden, so the conversation survives closing the panel.
     <aside
-      className="relative z-10 flex min-h-0 flex-col border-l bg-background shadow-[-12px_0_32px_-16px_rgb(0_0_0/0.18)]"
+      className={cn(
+        "relative z-10 flex min-h-0 min-w-0 flex-col overflow-hidden border-l bg-background shadow-[-12px_0_32px_-16px_rgb(0_0_0/0.18)]",
+        hidden && "invisible",
+      )}
       aria-label="assistant"
+      aria-hidden={hidden}
     >
-      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
         <h2 className="text-sm font-semibold">Agent</h2>
+        <div className="ml-auto" />
         <Select value={model} onValueChange={setModel}>
           <SelectTrigger size="sm" className="w-36" data-testid="model-select" aria-label="model">
             <SelectValue />
@@ -63,6 +74,9 @@ export function Chat({
             ))}
           </SelectContent>
         </Select>
+        <Button variant="ghost" size="icon" aria-label="close agent" data-testid="agent-close" onClick={onClose}>
+          <PanelRightClose />
+        </Button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
