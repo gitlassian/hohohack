@@ -2,7 +2,7 @@
 const config = {
   printWidth: 120,
   plugins: ["prettier-plugin-tailwindcss"],
-  tailwindStylesheet: "./styles/e2e.css",
+  tailwindStylesheet: "./styles/globals.css",
   tailwindFunctions: ["clsx"],
 };
 

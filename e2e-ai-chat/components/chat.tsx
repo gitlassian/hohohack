@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { ArrowUp, ShieldAlert } from "lucide-react";
+import { ArrowUp, Bot, Lock, ShieldAlert } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -41,20 +41,35 @@ export function Chat({
   }
 
   return (
-    <aside className="flex min-h-0 flex-col" aria-label="assistant">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b px-4">
-        <h2 className="text-sm font-semibold">Assistant</h2>
-        <span className="font-mono text-xs text-muted-foreground">{model}</span>
+    <aside
+      className="relative z-10 flex min-h-0 flex-col border-l bg-background shadow-[-12px_0_32px_-16px_rgb(0_0_0/0.18)]"
+      aria-label="assistant"
+    >
+      <div className="flex shrink-0 items-center gap-3 bg-foreground px-4 py-3 text-background">
+        <span className="grid size-9 place-items-center rounded-lg bg-background text-foreground">
+          <Bot className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold">SafeShip agent</h2>
+          <p className="flex items-center gap-1.5 text-xs text-background/70">
+            <span aria-hidden className="size-1.5 rounded-full bg-tier-green" />
+            online · caged · <span className="truncate font-mono">{model}</span>
+          </p>
+        </div>
+        <Lock className="size-4 text-background/70" aria-label="caged" />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
         <div className="flex flex-col gap-4 p-4">
           {messages.length === 0 ? (
-            <div className="space-y-3 pt-8">
-              <p className="text-sm text-muted-foreground">
-                Ask to deploy, roll back or diagnose. Read-only and staging actions run at once; production waits for your
-                confirmation.
-              </p>
+            <div className="space-y-4 pt-6">
+              <div>
+                <p className="text-lg font-semibold tracking-tight">What should we ship?</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Deploy, roll back or diagnose. Read-only and staging actions run at once; production waits for your
+                  confirmation.
+                </p>
+              </div>
               <ul aria-label="suggestions" className="flex flex-col gap-2">
                 {SUGGESTIONS.map((s) => (
                   <li key={s}>
@@ -62,7 +77,7 @@ export function Chat({
                       type="button"
                       disabled={!hydrated}
                       onClick={() => send(s)}
-                      className="w-full rounded-md border px-3 py-2 text-left text-sm hover:bg-muted disabled:cursor-not-allowed"
+                      className="w-full rounded-lg border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:border-foreground disabled:cursor-not-allowed"
                     >
                       {s}
                     </button>
@@ -98,7 +113,7 @@ export function Chat({
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="flex shrink-0 gap-2 border-t p-3">
+      <form onSubmit={onSubmit} className="flex shrink-0 gap-2 border-t bg-muted/40 p-4">
         <Input
           ref={inputRef}
           aria-label="message"
@@ -107,10 +122,17 @@ export function Chat({
           onChange={(e) => setInput(e.target.value)}
           readOnly={!hydrated}
           disabled={error != null}
-          placeholder="Ask SafeShip…"
+          placeholder="Ask the agent to deploy, roll back, diagnose…"
           autoComplete="off"
+          className="h-11 border-foreground/30 bg-background focus-visible:border-foreground"
         />
-        <Button type="submit" size="icon" aria-label="send" disabled={!input.trim() || answering || error != null}>
+        <Button
+          type="submit"
+          size="icon"
+          className="size-11"
+          aria-label="send"
+          disabled={!input.trim() || answering || error != null}
+        >
           <ArrowUp />
         </Button>
       </form>
@@ -145,7 +167,11 @@ function Message({ message }: { message: UIMessage }) {
         if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
           const name = part.type === "dynamic-tool" ? (part as { toolName: string }).toolName : part.type.slice(5);
           return (
-            <p key={i} data-testid="tool-call" className="w-fit rounded border px-2 py-0.5 font-mono text-xs text-muted-foreground">
+            <p
+              key={i}
+              data-testid="tool-call"
+              className="w-fit rounded border px-2 py-0.5 font-mono text-xs text-muted-foreground"
+            >
               → {name}
             </p>
           );
@@ -223,7 +249,13 @@ function ConfirmCard({ approval, onDone }: { approval: PendingApproval; onDone: 
           <Button size="sm" disabled={busy} onClick={() => decide("confirm")} data-testid="confirm-button">
             Confirm deploy
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => decide("cancel")} data-testid="cancel-button">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => decide("cancel")}
+            data-testid="cancel-button"
+          >
             Cancel
           </Button>
         </div>

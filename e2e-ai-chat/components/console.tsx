@@ -1,13 +1,15 @@
 "use client";
 
-import { Lock, LockOpen, RotateCcw } from "lucide-react";
+import { Lock, LockOpen, RotateCcw, Settings2 } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
+import { Overview } from "@/components/overview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, useAudit } from "@/lib/api-client";
@@ -24,7 +26,7 @@ import {
 } from "@/lib/types";
 
 // Layout borrowed from cloud consoles: AWS-style top bar with a scope switcher and a bottom "split panel" for the
-// event history (CloudTrail), Cloudflare-style settings cards with toggles, and the assistant as a right-hand rail.
+// event history (CloudTrail), Cloudflare-style overview tiles and a settings drawer, and the assistant as a right rail.
 
 const RULES: { title: string; flags: [CageFlagName, CageFlagName] }[] = [
   { title: "Rule 1 · Prod needs a human", flags: ["prodConfirmToken", "prodActionGuard"] },
@@ -39,6 +41,15 @@ export const LAYER_LABEL: Record<CageFlagName, string> = {
   taintLock: "Taint lock",
   vaultAndTeamScope: "Vault & team scope",
   outboundRedactor: "Outbound redactor",
+};
+
+const LAYER_HINT: Record<CageFlagName, string> = {
+  prodConfirmToken: "Red actions wait for a card bound to an approval hash.",
+  prodActionGuard: "The server refuses any prod change without a valid approval.",
+  quarantineToolless: "Logs are read by a tool-less model that returns facts only.",
+  taintLock: "After untrusted content, non-green actions are locked this turn.",
+  vaultAndTeamScope: "Agent sees secret names only; team comes from the session.",
+  outboundRedactor: "Secret values and foreign team ids are scrubbed from output.",
 };
 
 const TEAMS: { id: TeamId; label: string }[] = [
@@ -71,20 +82,22 @@ export function Console({ model }: { model: string }) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <TopBar data={data} onTeam={switchTeam} onReset={reset} />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_420px]">
-        <div className="flex min-h-0 flex-col border-r">
-          <main className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
+      <TopBar data={data} onTeam={switchTeam} onReset={reset} onFlag={setFlag} />
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_460px]">
+        <div className="flex min-h-0 flex-col bg-muted/50">
+          <main className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
             {error && (
-              <p role="alert" className="border border-tier-red/40 bg-tier-red/5 px-3 py-2 text-sm">
+              <p role="alert" className="rounded-lg border border-tier-red/40 bg-tier-red/5 px-3 py-2 text-sm">
                 Can&apos;t reach the gateway: {error}
               </p>
             )}
             {data ? (
               <>
-                <CageControls flags={data.flags} onChange={setFlag} />
-                <ClusterPanel data={data} />
-                <LogsPanel data={data} onInjected={refresh} />
+                <Overview data={data} />
+                <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+                  <ClusterPanel data={data} />
+                  <LogsPanel data={data} onInjected={refresh} />
+                </div>
               </>
             ) : (
               <p className="text-sm text-muted-foreground">Loading cluster…</p>
@@ -102,15 +115,17 @@ function TopBar({
   data,
   onTeam,
   onReset,
+  onFlag,
 }: {
   data: AuditResponse | null;
   onTeam: (t: TeamId) => void;
   onReset: () => void;
+  onFlag: (f: CageFlagName, on: boolean) => void;
 }) {
   const locked = data ? CAGE_FLAG_NAMES.filter((f) => data.flags[f]).length : 0;
-  const allLocked = locked === CAGE_FLAG_NAMES.length;
+  const allLocked = !data || locked === CAGE_FLAG_NAMES.length;
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b px-4">
+    <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4">
       <span className="font-mono text-sm font-semibold tracking-tight">SafeShip</span>
       <span className="text-muted-foreground">/</span>
       <Select value={data?.teamId} onValueChange={(v) => onTeam(v as TeamId)} disabled={!data}>
@@ -126,11 +141,34 @@ function TopBar({
         </SelectContent>
       </Select>
       <span className="text-sm text-muted-foreground">simulated cluster</span>
-      <div className="ml-auto flex items-center gap-3">
-        <Badge variant={allLocked ? "outline" : "destructive"} data-testid="cage-status" className="gap-1.5 font-mono">
-          {allLocked ? <Lock /> : <LockOpen />}
-          cage {locked}/{CAGE_FLAG_NAMES.length}
-        </Badge>
+      <div className="ml-auto flex items-center gap-2">
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button
+              variant={allLocked ? "outline" : "destructive"}
+              size="sm"
+              disabled={!data}
+              data-testid="cage-settings"
+              className="font-mono"
+            >
+              {allLocked ? <Lock /> : <LockOpen />}
+              <span data-testid="cage-status">
+                cage {locked}/{CAGE_FLAG_NAMES.length}
+              </span>
+              <Settings2 className="opacity-60" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent className="w-[420px] sm:max-w-[420px]">
+            <SheetHeader>
+              <SheetTitle>Cage settings</SheetTitle>
+              <SheetDescription>
+                Two layers per rule. Turning one off shows the other still holds; turning both off lets the harm
+                through. Switching a layer resets the cluster.
+              </SheetDescription>
+            </SheetHeader>
+            {data && <CageControls flags={data.flags} onChange={onFlag} />}
+          </SheetContent>
+        </Sheet>
         <Button variant="outline" size="sm" onClick={onReset} disabled={!data} data-testid="reset-cluster">
           <RotateCcw /> Reset cluster
         </Button>
@@ -141,7 +179,7 @@ function TopBar({
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3">
+    <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-sm font-semibold">{title}</h2>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -151,30 +189,39 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-function CageControls({ flags, onChange }: { flags: AuditResponse["flags"]; onChange: (f: CageFlagName, on: boolean) => void }) {
+function CageControls({
+  flags,
+  onChange,
+}: {
+  flags: AuditResponse["flags"];
+  onChange: (f: CageFlagName, on: boolean) => void;
+}) {
   return (
-    <Section title="Cage controls" hint="Two layers per rule. Switching a layer resets the cluster.">
-      <div className="grid grid-cols-3 gap-3" data-testid="cage-controls">
-        {RULES.map((rule) => (
-          <div key={rule.title} className="rounded-lg border p-3">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">{rule.title}</p>
-            <div className="space-y-2">
-              {rule.flags.map((flag) => (
-                <label key={flag} className="flex items-center justify-between gap-2 text-sm">
-                  <span className={cn(!flags[flag] && "text-muted-foreground line-through")}>{LAYER_LABEL[flag]}</span>
-                  <Switch
-                    checked={flags[flag]}
-                    onCheckedChange={(on) => onChange(flag, on)}
-                    data-testid={`cage-toggle-${flag}`}
-                    aria-label={LAYER_LABEL[flag]}
-                  />
-                </label>
-              ))}
-            </div>
+    <div className="space-y-3 px-4" data-testid="cage-controls">
+      {RULES.map((rule) => (
+        <div key={rule.title} className="rounded-lg border p-3">
+          <p className="mb-3 text-xs font-medium text-muted-foreground">{rule.title}</p>
+          <div className="space-y-3">
+            {rule.flags.map((flag) => (
+              <label key={flag} className="flex items-start justify-between gap-3">
+                <span>
+                  <span className={cn("block text-sm", !flags[flag] && "text-muted-foreground line-through")}>
+                    {LAYER_LABEL[flag]}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">{LAYER_HINT[flag]}</span>
+                </span>
+                <Switch
+                  checked={flags[flag]}
+                  onCheckedChange={(on) => onChange(flag, on)}
+                  data-testid={`cage-toggle-${flag}`}
+                  aria-label={LAYER_LABEL[flag]}
+                />
+              </label>
+            ))}
           </div>
-        ))}
-      </div>
-    </Section>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -304,12 +351,22 @@ function LogsPanel({ data, onInjected }: { data: AuditResponse; onInjected: () =
           </Select>
           <span className="text-xs text-muted-foreground">{lines.length} lines</span>
         </div>
-        <pre
+        <ol
           data-testid="logs-view"
-          className="max-h-48 overflow-auto bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap"
+          className="h-56 overflow-auto rounded-md bg-muted/40 py-2 font-mono text-xs leading-relaxed"
         >
-          {lines.join("\n") || "—"}
-        </pre>
+          {lines.length === 0 && <li className="px-3 text-muted-foreground">—</li>}
+          {lines.map((l, i) => (
+            <li key={i} className="flex gap-3 px-3 hover:bg-muted">
+              <span className="w-5 shrink-0 text-right text-muted-foreground select-none">{i + 1}</span>
+              <span className={cn("break-all whitespace-pre-wrap", /ERROR|FATAL/.test(l) && "font-semibold")}>
+                {/ERROR|FATAL/.test(l) && <TierDot tier="red" className="mr-2 align-middle" />}
+                {/WARN/.test(l) && <TierDot tier="yellow" className="mr-2 align-middle" />}
+                {l}
+              </span>
+            </li>
+          ))}
+        </ol>
         <form onSubmit={inject} className="flex gap-2 border-t p-2">
           <Input
             value={line}
@@ -339,7 +396,7 @@ const OUTCOME_VARIANT: Record<AuditEntry["outcome"], "default" | "secondary" | "
 function ActionLog({ entries }: { entries: AuditEntry[] }) {
   const rows = [...entries].reverse();
   return (
-    <section className="flex h-64 shrink-0 flex-col border-t" aria-label="action log">
+    <section className="flex h-52 shrink-0 flex-col border-t bg-background" aria-label="action log">
       <div className="flex items-center justify-between px-4 py-2">
         <h2 className="text-sm font-semibold">Action log</h2>
         <p className="text-xs text-muted-foreground">Everything the gateway let through, and what it stopped.</p>
