@@ -343,9 +343,10 @@ function ClusterPanel({ data }: { data: AuditResponse }) {
                   <TableCell className="font-mono">{d.name}</TableCell>
                   <TableCell className="font-mono tabular-nums">{d.rows.toLocaleString("en-US")}</TableCell>
                   <TableCell data-testid={`db-${d.name}-state`}>
-                    <Badge variant={d.state === "ACTIVE" ? "outline" : "destructive"} className="font-mono">
-                      {d.state}
-                    </Badge>
+                    <span className="inline-flex items-center gap-2">
+                      <TierDot tier={d.state === "ACTIVE" ? "green" : "red"} />
+                      {d.state.toLowerCase()}
+                    </span>
                   </TableCell>
                 </TableRow>
               ))}
