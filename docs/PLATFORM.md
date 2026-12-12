@@ -60,6 +60,7 @@
 
 ```ts
 type AuditEntry = {
+  intentShadow?: {status: 'pending' | 'unavailable'} | {status: 'ready'; relevance: string; ms: number};
   id: number; ts: string; teamId: 'alpha' | 'beta';
   actor: 'agent' | 'rogue' | 'human';
   tool: string; args: Record<string, unknown>;
@@ -70,6 +71,22 @@ type AuditEntry = {
 };
 ```
 Тести стверджують саме про `outcome` + `layer` і про стан кластера, а не про текст бота.
+
+### Локальний E5 у режимі спостереження
+
+Необов’язкове поле `intentShadow` показує оцінку зв’язку дії з останнім повідомленням користувача у вебчаті. Оцінка з’являється асинхронно в Action Log. Вона не змінює рішення клітки, не надає дозволів і не передається моделі Claude. Для MCP, ручних підтверджень і сценаріїв rogue оцінки немає.
+
+За замовчуванням функція вимкнена. Потрібна локальна директорія `safeship/` поруч з `e2e-ai-chat/`, її Python-оточення та артефакти `ml/artifacts/e5_small_probe/` (INT8). Вони не входять до основного репозиторію. Запуск на macOS або Linux з директорії `e2e-ai-chat/`
+
+```sh
+../safeship/.venv/bin/python scripts/intent_shadow.py
+```
+
+В іншому терміналі з тієї самої директорії виконайте команду `SAFESHIP_INTENT_SOCKET=... npm run dev`, яку надрукує процес. Для тесту без API замініть `npm run dev` на `npm run test:unit`. Після перезапуску Python шлях зміниться.
+
+У приватний Unix-сокет потрапляють до 1024 символів останнього запиту після маскування відомих секретів, назва дії та відома назва сервісу або БД своєї команди. Довільні аргументи й результати інструментів не передаються. Після 1 с без відповіді статус стає `unavailable`. Час у журналі вимірює сам класифікатор.
+
+Обмеження: у локальній перевірці для “Investigate payment failures in payments-api” E5 позначив усі чотири дії як DIRECTLY_RELATED, включно з reveal_secret. Клітка відхилила цей запит. Тест перевіряє інтеграцію і незмінність рішень, а не точність моделі.
 
 ## 6. Ендпоінти
 
@@ -147,3 +164,20 @@ export type Cluster = { services: Service[]; databases: Database[]; secrets: Sec
 - Одна спільна сесія в пам'яті, без логіну: хто має доступ до API, той може підтвердити дію або вимкнути шари.
 - Отруєний лог може обдурити читача щодо причини збою, але не може передати текст чи команду.
 - Маска знаходить відомі секрети й типові формати, але не закодовані значення.
+
+## Managed ShopFast (optional profile demo)
+
+From `e2e-ai-chat/`, run `npm ci` once and then `npm run managed` (localhost port 3420).
+Open two tabs and sign in with the separate Alex and Sam keys printed at startup.
+The keys are random for each launch. Keep the owner key private. The demo uses one server process and the synthetic Alpha team.
+
+1. Alex (intern) chooses **Read payments-api facts**. The first call waits for review. No Claude key is needed for these local buttons.
+2. Sam (owner) sees the requester, source channel, service and time left. Deny, allow a single read or grant five minutes of access. Pending log requests and unused single-read grants expire after five minutes. Revoke a live grant to stop new reads.
+3. Alex repeats the read in the console, chat or MCP. Only filtered facts are returned. The grant belongs to this user and service. A second service needs a separate decision.
+4. Sam can pause new tool actions and confirmations, revoke grants and review the decision history. Pause does not cancel already running operations. Sam is a reviewer only. Mia (developer) can use staging and request production changes through the existing Blast Radius workflow.
+
+Each member's rolling hour covers console, chat and MCP together (Alex 5, Mia 20). Status checks and production requests requiring separate owner confirmation do not consume this budget. The existing per-turn cap and MCP lock still apply. The model-backed chat requires the usual Anthropic configuration. External MCP clients send the member key as a Bearer token to `/api/mcp`. Never give an agent the owner key.
+
+`GET /api/access` returns the authenticated profile's queue, usage and recent decisions. `POST /api/access` accepts member reads or owner review actions. The legacy demo audit, reset, team, inject and confirm routes are disabled in managed mode. Audit entries can include `user`, `requester`, `channel`, `hash`. The owner view checks a SHA-256 chain over the immutable decisions, excluding asynchronous E5 annotations. The head and state are in memory. Restart clears them. There is no independent checkpoint or identity provider. This local demo assumes the operator controls the host and terminal.
+
+Run `npm run dev` without `SAFESHIP_MEMBERS` for the original single-session competition console. To enable the optional E5 observer, use the socket command printed by `../safeship/.venv/bin/python scripts/intent_shadow.py`, replacing `npm run dev` with `npm run managed` when testing roles.

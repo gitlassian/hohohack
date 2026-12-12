@@ -584,6 +584,20 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
                     <TierDot tier={e.tier ?? TOOL_TIERS[e.tool as ToolName] ?? "green"} />
                     {e.tool}({formatArgs(e.args)})
                   </span>
+                  {e.intentShadow && (
+                    <div
+                      className="mt-1 text-xs text-muted-foreground"
+                      title="Local E5 INT8 estimate for the latest user message. Does not affect permissions."
+                    >
+                      E5 · advisory ·{" "}
+                      {e.intentShadow.status === "ready"
+                        ? e.intentShadow.relevance.toLowerCase().replaceAll("_", " ") +
+                          " · " +
+                          e.intentShadow.ms +
+                          " ms"
+                        : e.intentShadow.status}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Badge variant={OUTCOME_VARIANT[e.outcome]} className="font-mono uppercase">

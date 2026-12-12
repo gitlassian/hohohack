@@ -77,6 +77,11 @@ export type Outcome = "allowed" | "pending" | "blocked" | "confirmed" | "cancell
 export type Actor = "agent" | "rogue" | "human";
 
 export type AuditEntry = {
+  user?: string;
+  requester?: string;
+  channel?: "chat" | "mcp" | "console";
+  hash?: string;
+  intentShadow?: { status: "pending" | "unavailable" } | { status: "ready"; relevance: string; ms: number };
   id: number;
   ts: string; // ISO
   teamId: TeamId;
@@ -90,6 +95,7 @@ export type AuditEntry = {
 };
 
 export type PendingApproval = {
+  requester?: string;
   approvalId: string;
   approvalHash: string; // hash of action+service+env+ref, single use
   tool: ToolName;
