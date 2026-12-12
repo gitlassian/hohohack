@@ -68,7 +68,7 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
             <ComposedChart data={perMinute(log, traffic)} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="minute" tickLine={false} axisLine={false} interval={4} fontSize={11} />
-              {/* With live traffic the left axis counts jobs (4k, 10k) and the agent's calls get their own on the right. */}
+              {/* With live traffic the axis counts jobs (4k, 10k); the agent's calls keep their bars, with counts in the tooltip. */}
               <YAxis
                 yAxisId="traffic"
                 hide={!live}
@@ -81,7 +81,7 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
               />
               <YAxis
                 yAxisId="actions"
-                orientation={live ? "right" : "left"}
+                hide={live}
                 allowDecimals={false}
                 tickLine={false}
                 axisLine={false}
