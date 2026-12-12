@@ -137,6 +137,7 @@ export function Console({ model, models }: { model: string; models: { id: string
           model={model}
           models={models}
           pending={data?.pending ?? []}
+          entries={data?.actionLog ?? []}
           onChanged={refresh}
           hidden={!showAgent}
         />
