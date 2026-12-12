@@ -8,13 +8,14 @@ import type { AuditEntry } from "@/lib/types";
 
 // Where a request is in the pipeline. It only reads what the server already reports (the audit log the page
 // polls) and the chat status; it changes nothing. The order is the one in docs/PIPELINE.md.
+// One word per stage keeps the row even; the title says what happens there.
 const STAGES = [
-  { id: "request", label: "Request" },
-  { id: "model", label: "Model picks a tool" },
-  { id: "cage", label: "Cage checks" },
-  { id: "human", label: "Human confirms" },
-  { id: "sandbox", label: "Sandbox" },
-  { id: "reply", label: "Reply masked" },
+  { id: "request", label: "Request", hint: "Your message reaches the server" },
+  { id: "model", label: "Model", hint: "The model picks a tool; it has no rights of its own" },
+  { id: "cage", label: "Cage", hint: "Seven checks in code, outside the model" },
+  { id: "human", label: "Human", hint: "A person confirms a red action on the card" },
+  { id: "sandbox", label: "Sandbox", hint: "The action runs on the simulated cluster" },
+  { id: "reply", label: "Reply", hint: "The answer goes out with secrets masked" },
 ] as const;
 type StageId = (typeof STAGES)[number]["id"];
 type State = "idle" | "active" | "done" | "blocked" | "skipped";
@@ -81,15 +82,15 @@ export function PipelineStrip({
 
   return (
     <div data-testid="pipeline-strip" aria-label="pipeline" className="shrink-0 border-b px-6 py-3">
-      <ol className="flex items-center gap-1">
+      <ol className="flex items-start gap-1">
         {STAGES.map((s, i) => (
           <li
             key={s.id}
             data-testid={`pipeline-stage-${s.id}`}
             data-state={state[s.id]}
-            className="flex min-w-0 flex-1 items-center gap-1"
+            className="flex min-w-0 flex-1 items-start gap-1"
           >
-            <div className="flex w-14 min-w-0 shrink-0 flex-col items-center gap-1">
+            <div className="flex w-14 min-w-0 shrink-0 flex-col items-center gap-1" title={s.hint}>
               <span
                 className={cn(
                   "flex size-5 items-center justify-center rounded-full border text-muted-foreground",
@@ -112,14 +113,14 @@ export function PipelineStrip({
               </span>
               <span
                 className={cn(
-                  "text-center text-[10px] leading-tight text-balance",
+                  "text-center text-[11px] leading-tight whitespace-nowrap",
                   state[s.id] === "blocked" ? "font-medium text-destructive" : "text-muted-foreground",
                 )}
               >
                 {s.label}
               </span>
             </div>
-            {i < STAGES.length - 1 && <span className="mb-4 h-px min-w-1 flex-1 bg-border" aria-hidden />}
+            {i < STAGES.length - 1 && <span className="mt-2.5 h-px min-w-1 flex-1 bg-border" aria-hidden />}
           </li>
         ))}
       </ol>
