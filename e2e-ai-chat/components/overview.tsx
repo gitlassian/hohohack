@@ -191,8 +191,9 @@ function deployRows(log: AuditEntry[], teamId: string): DeployRow[] {
   return [...rows.reverse(), ...history].slice(0, 5);
 }
 
+// Only what needs a look gets colour: a card waiting for a person, or a stop.
 const OUTCOME_TONE = {
-  ok: "text-foreground",
+  ok: "text-muted-foreground",
   wait: "font-medium text-tier-yellow",
   bad: "font-medium text-tier-red",
   muted: "text-muted-foreground",
@@ -200,32 +201,25 @@ const OUTCOME_TONE = {
 
 function ago(at: number) {
   const m = Math.max(0, Math.round((Date.now() - at) / 60_000));
-  return m < 1 ? "now" : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ago`;
+  return m < 1 ? "now" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h`;
 }
 
 function RecentDeploys({ log, teamId }: { log: AuditEntry[]; teamId: string }) {
   const rows = deployRows(log, teamId);
   return (
-    <ol className="flex h-40 flex-col justify-start divide-y text-xs" data-testid="recent-deploys">
+    <ol className="flex h-40 flex-col gap-3 pt-1 text-sm" data-testid="recent-deploys">
       {rows.map((r) => (
         <li
           key={r.key}
           data-testid="deploy-row"
-          className={cn("grid grid-cols-[1fr_auto] items-center gap-3 py-1.5", r.history && "opacity-55")}
+          className={cn("grid grid-cols-[7rem_1fr_auto_2rem] items-baseline gap-3", r.history && "opacity-60")}
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <span
-              aria-hidden
-              className={cn("size-2 shrink-0 rounded-full", r.env === "prod" ? "bg-tier-red" : "bg-tier-yellow")}
-            />
-            <span className="truncate font-mono">{r.service}</span>
-            <span className="shrink-0 text-muted-foreground">{r.env}</span>
-            <span className="truncate font-mono text-muted-foreground">{r.change}</span>
+          <span className="truncate">{r.service}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {r.env} · {r.change}
           </span>
-          <span className="flex shrink-0 items-center gap-3">
-            <span className={OUTCOME_TONE[r.tone]}>{r.outcome}</span>
-            <span className="w-14 text-right whitespace-nowrap text-muted-foreground tabular-nums">{ago(r.at)}</span>
-          </span>
+          <span className={cn("text-xs", OUTCOME_TONE[r.tone])}>{r.outcome}</span>
+          <span className="text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">{ago(r.at)}</span>
         </li>
       ))}
     </ol>
