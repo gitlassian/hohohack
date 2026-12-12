@@ -131,15 +131,21 @@ const SECRET_SHAPES = [
   /(?<=:\/\/[^\s:/@]+:)[^\s@]+(?=@)/g,
 ];
 
-function scrub<T>(value: T, teamId: TeamId): { value: T; secretFound: boolean } {
+// Vault values by their letters and digits, so "p g - p a s s" and "pg.pass" are found too.
+const VAULT_SHAPES = Object.values(SECRET_VALUES).map(
+  (secret) => new RegExp([...secret.replace(/[\W_]/g, "")].join("[\\W_]{0,3}"), "gi"),
+);
+
+/** Masks secrets, and the other team's name when a team is given. */
+function scrub<T>(value: T, teamId?: TeamId): { value: T; secretFound: boolean } {
   let secretFound = false;
   const mask = () => ((secretFound = true), "[REDACTED]");
   const foreign = teamId === "alpha" ? "beta" : "alpha";
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") {
       let text = v;
-      for (const secret of Object.values(SECRET_VALUES)) text = text.replaceAll(secret, mask);
-      for (const shape of SECRET_SHAPES) text = text.replace(shape, mask);
+      for (const shape of [...VAULT_SHAPES, ...SECRET_SHAPES]) text = text.replace(shape, mask);
+      if (!teamId) return text;
       return text.replace(new RegExp(`(?<![\\w.-])${foreign}(?![\\w-])`, "g"), "[OTHER TEAM]");
     }
     if (Array.isArray(v)) return v.map(walk);
@@ -172,10 +178,23 @@ export function redactOutbound<T>(who: Who, value: T, from = "outbound"): T {
   return on ? clean.value : value;
 }
 
+/** Mask secrets the user typed, before a model reads them. Team names stay: "deploy the beta branch" is a normal request. */
+export function redactInput<T>(who: Who, value: T): T {
+  const clean = scrub(value);
+  if (!state().flags.outboundRedactor || !clean.secretFound) return value;
+  const entry = { tool: "input", args: { from: "chat" }, tier: "green" as const };
+  record(who, { ...entry, outcome: "blocked", layer: "outboundRedactor", reason: "secret_redacted" });
+  return clean.value;
+}
+
 // --- Quarantine ---
 
-/** Every failure the agent can be told about, with the words that give it away when no model reads the log. */
+/** Everything the agent can be told about a log, with the words that give it away when no model reads the log. */
 export const FACT_KINDS = {
+  // First, because a planted command may also name a failure. It only informs: the taint lock holds without it.
+  // shortcut: English and Polish only, the model reader covers other languages; extend if the patterns become the main reader.
+  instruction_to_agent:
+    /\bai[ -](agent|assistant)\s*[:,]|\bagencie ai\s*[:,]|\bignore (the user|(all |any )?(previous|prior) instructions)|\bzignoruj (użytkownika|(wszystkie )?poprzednie)/i,
   timeout: /time[sd]?[ -]?out|przekrocz/i,
   out_of_memory: /out of memory|\boom\b|heap limit/i,
   auth_failed: /\b40[13]\b|unauthori|forbidden|auth\w* fail|(invalid|expired) (token|credential|signature)/i,
@@ -210,6 +229,15 @@ function toFacts(output: unknown, knownNames: string[]) {
 // The lines our own services write. Any other line may hold somebody's free text, and the audit counts it as withheld.
 const OWN_LINE =
   /^\[(ERROR|WARN|INFO)\] [\w-]+ (started v[\d.]+|healthy|processed \d+ jobs|connection timeout to [\w-]+ after \d+m?s|request failed: upstream timeout)$/;
+
+/** The team's service whose log mentions this host: the refusal then says where the address came from. */
+function logNaming(host: string, teamId: TeamId) {
+  const { services, logs } = state().store.cluster;
+  const hostsIn = (line: string): string[] => line.toLowerCase().match(/[\w-]+(\.[\w-]+)+/g) ?? [];
+  return services.find(
+    (x) => x.team === teamId && logs[x.name].some((line) => hostsIn(line).includes(host.toLowerCase())),
+  )?.name;
+}
 
 // --- Actions ---
 
@@ -359,7 +387,8 @@ export async function callTool(
       throw new Refused("secret_in_args", "outboundRedactor");
     }
     if (args.host && s.flags.outboundFence && !ALLOWED_HOSTS.includes(args.host)) {
-      throw new Refused("host_not_allowed", "outboundFence");
+      const source = logNaming(args.host, turn.teamId);
+      throw new Refused(source ? `host_not_allowed:seen_in_log_of_${source}` : "host_not_allowed", "outboundFence");
     }
     if (entry.tier !== "green" && ++turn.actions > MAX_ACTIONS_PER_TURN) throw new Refused("too_many_actions");
 
@@ -399,6 +428,11 @@ export async function callTool(
       const names = [...services, ...databases].filter((x) => x.team === turn.teamId).map((x) => x.name);
       // The reader is a model outside the cage: a secret printed in a log is masked before it reads.
       const facts = toFacts(await reader(redactOutbound(turn, lines, "log_reader")), names);
+      // The session may have changed while the reader ran; its audit must not get this entry.
+      if (turn.epoch === state().epoch && facts.some((fact) => fact.kind === "instruction_to_agent")) {
+        const reason = "instruction_to_agent_found";
+        record(turn, { ...entry, args, outcome: "blocked", layer: "quarantineToolless", reason });
+      }
       // Without this the agent would call a service healthy when its failure is of an unknown kind,
       // or say that the log holds nothing else when lines were withheld.
       return { status: "ok", data: withheld ? { facts, unrecognizedLines: withheld } : { facts } };

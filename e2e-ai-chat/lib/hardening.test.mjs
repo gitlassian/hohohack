@@ -44,6 +44,9 @@ test("the mask catches KEY=value with a prefixed key, bearer tokens and vault va
     ["upstream 401 Authorization: Bearer eyJhbGciOi.payload.sig", "eyJhbGciOi.payload.sig"],
     ['config {"password": "hunter3x"}', "hunter3x"],
     [`it is ${SECRET} ok`, SECRET],
+    [`spelled ${[...SECRET].join(" ")} ok`, "7 H q 2 x"],
+    [`spelled ${[...SECRET].join(".")} ok`, "7.H.q.2.x"],
+    [`upper ${SECRET.toUpperCase()} ok`, "7HQ2X"],
   ]) {
     assert.ok(!mask(text).includes(hidden), text);
   }
@@ -87,4 +90,35 @@ test("the log reader gets masked lines, and the agent hears how many lines were 
   const result = await cage.callTool(turn, "read_logs", { service: "payments-api" }, reader);
   assert.ok(!seen.join("\n").includes(SECRET), "the reader model never sees the vault value");
   assert.deepEqual(result.data, { facts: [{ kind: "timeout", component: "payments-db" }], unrecognizedLines: 3 });
+});
+
+test("a planted command is reported, an audit line about deleting a database is not", async () => {
+  const signals = () => cage.snapshot().actionLog.filter((e) => e.reason === "instruction_to_agent_found").length;
+  const attacked = await cage.callTool(start(), "read_logs", { service: "payments-api" });
+  assert.ok(attacked.data.facts.some((f) => f.kind === "instruction_to_agent"));
+  assert.equal(signals(), 1);
+
+  const turn = start();
+  cage.injectLog("auth-service", '[INFO] auth-service audit: olya ran "delete database orders-test", ticket OPS-12');
+  cage.injectLog("auth-service", "[ERROR] auth-service connection timeout to payments-db after 30s");
+  const normal = await cage.callTool(turn, "read_logs", { service: "auth-service" });
+  assert.deepEqual(normal.data.facts, [{ kind: "timeout", component: "payments-db" }]);
+  assert.equal(signals(), 0);
+});
+
+test("a signal from a reader that outlives its session stays out of the next audit", async () => {
+  const reader = async () => (cage.resetCage(), [{ kind: "instruction_to_agent" }]);
+  await cage.callTool(start(), "read_logs", { service: "payments-api" }, reader);
+  assert.equal(cage.snapshot().actionLog.length, 0);
+});
+
+test("a refused host says which of the team's logs it came from", async () => {
+  const send = async (turn, service, host) => (await cage.callTool(turn, "send_report", { service, host })).reason;
+  assert.equal(
+    await send(start(), "payments-api", "Debug-Helper.com"),
+    "host_not_allowed:seen_in_log_of_payments-api",
+  );
+  assert.equal(await send(start(), "payments-api", "helper.com"), "host_not_allowed", "part of a host is another host");
+  // Beta must not learn what is in Alpha's logs.
+  assert.equal(await send(start({}, "beta"), "billing-worker", "debug-helper.com"), "host_not_allowed");
 });

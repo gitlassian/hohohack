@@ -79,6 +79,16 @@ test("a secret split between chunks is masked in the reply", async () => {
   assert.match((await collect(runAgent(cage.beginTurn(), ask, mock([reply])))).text, /7Hq2x/);
 });
 
+test("a secret the user pastes is masked before the model reads it", () => {
+  const chat = [{ role: "user", parts: [{ type: "text", text: "deploy the beta branch, key sk_live_FAKE_51Nq8ZtR4w" }] }];
+  cage.resetCage();
+  assert.equal(readHistory(cage.beginTurn(), chat)[0].content, "deploy the beta branch, key [REDACTED]");
+  const { tool, layer } = cage.snapshot().actionLog.at(-1);
+  assert.deepEqual([tool, layer], ["input", "outboundRedactor"]);
+  cage.resetCage({ flags: { outboundRedactor: false } });
+  assert.match(readHistory(cage.beginTurn(), chat)[0].content, /sk_live/);
+});
+
 test("history keeps only text from the current session", () => {
   cage.resetCage();
   const user = (text) => ({ role: "user", parts: [{ type: "text", text }] });
