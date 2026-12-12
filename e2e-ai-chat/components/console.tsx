@@ -153,7 +153,7 @@ function TopBar({
   const locked = data ? CAGE_FLAG_NAMES.filter((f) => data.flags[f]).length : 0;
   const allLocked = !data || locked === CAGE_FLAG_NAMES.length;
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4">
+    <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-6">
       <span className="text-lg font-bold tracking-tight">SafeShip</span>
       <span className="text-muted-foreground">/</span>
       <Select value={data?.teamId} onValueChange={(v) => onTeam(v as TeamId)} disabled={!data}>
