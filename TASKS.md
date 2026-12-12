@@ -8,10 +8,10 @@
 
 | Хто | Задачі |
 |---|---|
-| `gitlassian/claude` | #8 стартер у репо + перший зелений `e2e run`, #7 `lib/types.ts`, #13 `lib/cage.ts` + `/api/confirm`, #14 тести і матриця 3×4 |
-| `gitlassian/antigravity` | #11 кластер, `/api/cluster/reset`, `/api/audit`, логи, #12 живий Claude `/api/chat`, карантин, `RED_RUN_ROGUE=1` |
-| `maksymshupeikin` + його агент | #9 і #10 фронтенд (чат, Switch Team, панель кластера, картка Blast Radius, журнал, 6 тумблерів, поле Inject Log) |
-| `gitlassian` (людина) | #15 README, перевірка ключів, тег `v1-handin`, форма BuilderBase, питч |
+| `gitlassian` (людина, + агенти `gitlassian/claude`, `gitlassian/antigravity`) | #11 кластер, `/api/cluster/reset`, `/api/audit`, логи (нормальний + 2 отруєні, Inject Log). Далі #8, #7, #12, #13, #14, #15, доки не з'явиться хтось інший |
+| `maksymshupeikin` + його агент | #9 і #10 фронтенд (shadcn/ui, чорно-біла мінімалістична тема; див. `PLATFORM.md` §1) |
+
+Невирішено: хто бере #12 (живий Claude, карантин), #13 (`lib/cage.ts`), #14 (тести), #15 (здача). Поки що за `gitlassian`; перерозподілимо, коли фронтенд буде готовий.
 
 Порядок: спочатку #8 (стартер у репо), потім #7 (типи заморожуємо), далі всі паралельно.
 
