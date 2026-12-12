@@ -127,7 +127,9 @@ export function PipelineStrip({
       <p
         data-testid="pipeline-note"
         className={cn(
-          "mt-1.5 min-h-4 truncate text-center font-mono text-[11px]",
+          // No empty line under the stages: the strip has the same space above and below when there is no note.
+          "mt-2 truncate text-center font-mono text-[11px]",
+          !note && "hidden",
           refusal ? "text-destructive" : "text-muted-foreground",
         )}
       >

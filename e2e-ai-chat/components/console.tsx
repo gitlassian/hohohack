@@ -6,7 +6,7 @@ import { useState, type SubmitEvent } from "react";
 import { Chat } from "@/components/chat";
 import { LiveTraffic } from "@/components/live-control";
 import { McpConnect } from "@/components/mcp-connect";
-import { InfoTip, Overview } from "@/components/overview";
+import { BlockedByLayer, InfoTip, Overview } from "@/components/overview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -217,7 +217,20 @@ function TopBar({
               </SheetClose>
             </div>
             <SheetDescription className="sr-only">Cage layers. Toggling one resets the cluster.</SheetDescription>
-            {data && <CageControls flags={data.flags} onChange={onFlag} />}
+            {data && (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <CageControls flags={data.flags} onChange={onFlag} />
+                {/* What the switches above have stopped so far: two layers per rule, so one can be off and the other holds. */}
+                <section className="space-y-2 px-4 pb-5">
+                  <h3 className="px-1 text-sm font-medium">Blocked by layer</h3>
+                  <div className="rounded-xl border bg-card p-4">
+                    <BlockedByLayer
+                      blocked={data.actionLog.filter((e) => e.teamId === data.teamId && e.outcome === "blocked")}
+                    />
+                  </div>
+                </section>
+              </div>
+            )}
           </SheetContent>
         </Sheet>
         <LiveTraffic />

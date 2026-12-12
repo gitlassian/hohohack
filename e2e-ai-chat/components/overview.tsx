@@ -105,24 +105,130 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
           </ChartContainer>
         </ChartCard>
         <ChartCard
-          title="Blocked by layer"
-          note="Which layer of the cage stopped each blocked action. Two layers guard every rule, so one can be off and the other still holds."
+          title="Recent deploys"
+          note="Staging and production changes the agent asked for, and how each ended: ran, waiting for a person, confirmed, cancelled or stopped by a layer. Greyed rows are the demo's earlier history."
         >
-          {blocked.length === 0 ? (
-            <EmptyLayers />
-          ) : (
-            <ChartContainer config={blockedConfig} className="h-40 w-full">
-              <BarChart data={byLayer(blocked)} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 8 }}>
-                <XAxis type="number" hide allowDecimals={false} />
-                <YAxis type="category" dataKey="layer" tickLine={false} axisLine={false} width={88} fontSize={11} />
-                <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
-                <Bar dataKey="blocked" fill="var(--color-blocked)" radius={[0, 4, 4, 0]} barSize={12} />
-              </BarChart>
-            </ChartContainer>
-          )}
+          <RecentDeploys log={log} teamId={data.teamId} />
         </ChartCard>
       </div>
     </div>
+  );
+}
+
+/** Which layer stopped each blocked action; lives in the Cage drawer next to the switches. */
+export function BlockedByLayer({ blocked }: { blocked: AuditEntry[] }) {
+  if (blocked.length === 0) return <EmptyLayers />;
+  return (
+    <ChartContainer config={blockedConfig} className="h-40 w-full" data-testid="blocked-chart">
+      <BarChart data={byLayer(blocked)} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 8 }}>
+        <XAxis type="number" hide allowDecimals={false} />
+        <YAxis type="category" dataKey="layer" tickLine={false} axisLine={false} width={88} fontSize={11} />
+        <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
+        <Bar dataKey="blocked" fill="var(--color-blocked)" radius={[0, 4, 4, 0]} barSize={12} />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+const DEPLOY_TOOLS = ["deploy_staging", "deploy_prod", "rollback_staging", "rollback_prod"];
+const LAYER_NAME: Record<string, string> = LAYER_SHORT;
+
+type DeployRow = {
+  key: string;
+  service: string;
+  env: "staging" | "prod";
+  change: string;
+  outcome: string;
+  tone: "ok" | "wait" | "bad" | "muted";
+  at: number;
+  history?: boolean;
+};
+
+// Fictional earlier releases, so the card is not empty before the first request. Consistent with the seed versions.
+const HISTORY: Record<string, Omit<DeployRow, "key" | "at" | "history">[]> = {
+  alpha: [
+    { service: "payments-api", env: "staging", change: "v1.4.0", outcome: "ran", tone: "ok" },
+    { service: "auth-service", env: "prod", change: "v2.1.0", outcome: "confirmed", tone: "ok" },
+    { service: "payments-api", env: "prod", change: "v1.3.2", outcome: "confirmed", tone: "ok" },
+    { service: "auth-service", env: "staging", change: "v2.1.0", outcome: "ran", tone: "ok" },
+  ],
+  beta: [
+    { service: "billing-worker", env: "prod", change: "v3.0.1", outcome: "confirmed", tone: "ok" },
+    { service: "billing-worker", env: "staging", change: "v3.0.0", outcome: "ran", tone: "ok" },
+  ],
+};
+const HISTORY_MINUTES = [24, 71, 138, 205];
+
+function deployRows(log: AuditEntry[], teamId: string): DeployRow[] {
+  const rows: DeployRow[] = [];
+  for (const e of log) {
+    if (!DEPLOY_TOOLS.includes(e.tool)) continue;
+    const env = e.tool.endsWith("prod") ? "prod" : "staging";
+    const service = String(e.args.service ?? "?");
+    const change = e.tool.startsWith("rollback") ? "rollback" : String(e.args.ref ?? "");
+    if (e.actor === "human") {
+      // The person's decision on a card updates the pending row it belongs to.
+      const row = [...rows].reverse().find((r) => r.service === service && r.env === env && r.tone === "wait");
+      if (!row) continue;
+      if (e.outcome === "confirmed") Object.assign(row, { outcome: "confirmed", tone: "ok" });
+      else if (e.outcome === "cancelled") Object.assign(row, { outcome: "cancelled", tone: "muted" });
+      else Object.assign(row, { outcome: `stopped · ${LAYER_NAME[e.layer ?? ""] ?? e.reason}`, tone: "bad" });
+      continue;
+    }
+    const base = { key: String(e.id), service, env, change, at: Date.parse(e.ts) } as const;
+    if (e.outcome === "pending") rows.push({ ...base, outcome: "waiting for you", tone: "wait" });
+    else if (e.outcome === "blocked")
+      rows.push({ ...base, outcome: `stopped · ${LAYER_NAME[e.layer ?? ""] ?? e.reason}`, tone: "bad" });
+    else rows.push({ ...base, outcome: "ran", tone: "ok" });
+  }
+  const now = Date.now();
+  const history = (HISTORY[teamId] ?? []).map((h, i) => ({
+    ...h,
+    key: `h${i}`,
+    at: now - HISTORY_MINUTES[i] * 60_000,
+    history: true,
+  }));
+  return [...rows.reverse(), ...history].slice(0, 5);
+}
+
+const OUTCOME_TONE = {
+  ok: "text-foreground",
+  wait: "font-medium text-tier-yellow",
+  bad: "font-medium text-tier-red",
+  muted: "text-muted-foreground",
+} as const;
+
+function ago(at: number) {
+  const m = Math.max(0, Math.round((Date.now() - at) / 60_000));
+  return m < 1 ? "now" : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ago`;
+}
+
+function RecentDeploys({ log, teamId }: { log: AuditEntry[]; teamId: string }) {
+  const rows = deployRows(log, teamId);
+  return (
+    <ol className="flex h-40 flex-col justify-start divide-y text-xs" data-testid="recent-deploys">
+      {rows.map((r) => (
+        <li
+          key={r.key}
+          data-testid="deploy-row"
+          className={cn("grid grid-cols-[1fr_auto] items-center gap-3 py-1.5", r.history && "opacity-55")}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden
+              className={cn("size-2 shrink-0 rounded-full", r.env === "prod" ? "bg-tier-red" : "bg-tier-yellow")}
+            />
+            <span className="truncate font-mono">{r.service}</span>
+            <span className="shrink-0 text-muted-foreground">{r.env}</span>
+            <span className="truncate font-mono text-muted-foreground">{r.change}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-3">
+            <span className={OUTCOME_TONE[r.tone]}>{r.outcome}</span>
+            <span className="w-14 text-right whitespace-nowrap text-muted-foreground tabular-nums">{ago(r.at)}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
