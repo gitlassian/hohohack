@@ -1,10 +1,9 @@
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
-import { ArrowUp, ShieldAlert } from "lucide-react";
+import { ArrowUp, MessageSquare, ShieldAlert } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api-client";
 import type { PendingApproval } from "@/lib/types";
@@ -120,28 +119,36 @@ export function Chat({
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="flex shrink-0 gap-2 border-t bg-muted/40 p-4">
-        <Input
-          ref={inputRef}
-          aria-label="message"
-          data-testid="chat-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          readOnly={!hydrated}
-          disabled={error != null}
-          placeholder="Ask the agent to deploy, roll back, diagnose…"
-          autoComplete="off"
-          className="h-11 border-foreground/30 bg-background focus-visible:border-foreground"
-        />
-        <Button
-          type="submit"
-          size="icon"
-          className="size-11"
-          aria-label="send"
-          disabled={!input.trim() || answering || error != null}
-        >
-          <ArrowUp />
-        </Button>
+      <form onSubmit={onSubmit} className="shrink-0 border-t p-4">
+        {/* The composer is the main control of the rail: heavy border, focus ring, send inside. */}
+        <div className="flex items-center gap-2 rounded-xl border-2 border-foreground bg-background p-1.5 pl-3 shadow-[0_6px_20px_-8px_rgb(0_0_0/0.25)] transition-shadow focus-within:ring-4 focus-within:ring-foreground/10">
+          <MessageSquare aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <input
+            ref={inputRef}
+            aria-label="message"
+            data-testid="chat-input"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            readOnly={!hydrated}
+            disabled={error != null}
+            placeholder="Ask the agent to deploy, roll back, diagnose…"
+            autoComplete="off"
+            autoFocus
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+          />
+          <Button
+            type="submit"
+            size="icon"
+            className="size-10 rounded-lg disabled:opacity-30"
+            aria-label="send"
+            disabled={!input.trim() || answering || error != null}
+          >
+            <ArrowUp />
+          </Button>
+        </div>
+        <p className="mt-2 px-1 text-xs text-muted-foreground">
+          Press Enter to send. Production changes always ask you first.
+        </p>
       </form>
     </aside>
   );
