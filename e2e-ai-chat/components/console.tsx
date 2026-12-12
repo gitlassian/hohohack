@@ -409,7 +409,10 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
           check this log and the cluster state, not what the agent said.
         </InfoTip>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" data-testid="action-log">
+      <div
+        className="min-h-0 flex-1 overflow-y-auto [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4"
+        data-testid="action-log"
+      >
         <Table>
           <TableHeader className="sticky top-0 bg-background">
             <TableRow>
