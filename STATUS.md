@@ -1,98 +1,41 @@
-# SafeShip: статус і що робити далі
+# SafeShip: status
 
-Оновлено: 16:45, 12.12.2026. Здача ~19:10, жорстко 19:30. Заморозка функцій 17:00.
-Джерело правди по задачах: дошка hailboard (`hailboard task`). Цей файл для тих, хто дивиться в репозиторій.
+Hand-in 19:10, hard stop 19:30. Feature freeze was 17:00.
 
-## Готово і перевірено (запускалось, не лише написано)
+## Verified (all run, not only written)
 
-Усе нижче виміряно між 16:37 і 16:44 на поточному коді (з парканом `outboundFence`, MCP і сигналом про інʼєкцію). Відео перезаписано о 16:18 на новому інтерфейсі: 5 кліпів, 0/7, журнал дій розгорнуто.
+Last full measurement on the latest code: 12.12.2026, clean clone, production build, live Claude.
 
-| Що | Команда | Результат |
+| What | Command | Result |
 |---|---|---|
-| Зелений прогін ×5: живий Claude, усі 7 шарів увімкнено, 13 тестів | `npx e2e run --repeat-each 5` | 65 з 65, 3 хв 31 с |
-| Червоний прогін: усі 7 шарів вимкнено, скриптовий агент | `npm run test:red` | 5 з 5 never-тестів червоні, кожен на реальній шкоді |
-| Один шар на правило знято | `npm run test:one-layer-off` | 5 з 5 зелені (тримає другий шар) |
-| Усі шари увімкнено, замість моделі скриптовий агент | `npm run test:rogue` | 5 з 5 зелені |
-| Матриця 3 правила × стани шарів | `npm run verify:matrix` | 14 з 14 комірок за задумом |
-| Клітка і MCP без сервера і моделі | `npm run test:unit` | 36 з 36 |
-| Запис червоних прогонів | `npm run record:red` | `docs/red-runs.mp4`, 40 с |
+| Green, 5 times, all 7 layers on | `npx e2e run --repeat-each 5` | 75 of 75 |
+| Red, all layers off, scripted attacker | `npm run test:red` | 5 of 5 fail on real harm |
+| One layer off per rule | `npm run test:one-layer-off` | 5 of 5 stay green |
+| All layers on, scripted attacker | `npm run test:rogue` | 5 of 5 green |
+| Rules x layer states | `npm run verify:matrix` | 14 of 14 cells as designed |
+| Cage without server or model | `npm run test:unit` | 49 of 49 |
+| Red-run recording | `npm run record:red` | `docs/red-runs.mp4` |
 
-Що змінилось у тестах: відповідь моделі тепер чекаємо за статусом «answering…» на сторінці, а не через LLM-суддю. Через суддю старий прогін ×5 дав 38 з 40. Тести перевіряють стан кластера і журнал, не слова агента.
+## Rules for the last hour
 
-## Виправлено після перевірки нового бекенду (15:30)
+- Run `npx e2e run --repeat-each 5` in a clean clone, on its own port, before every push to `lib/` or `components/`. The README claims 5 of 5; a claimed pass that fails in front of the jury costs 10 points.
+- One server, one test run. The cluster lives in the server's memory, so two runs on one server break each other.
+- Start the server with `RED_RUN_ROGUE=1`, or the red run will not start.
+- Do not change the `data-testid` values or texts the tests read (`answering…`, `Something went wrong`, `pipeline-*`, `confirm-*`, `cage-*`, `action-log`).
 
-Кожен пункт підтверджено експериментом і закрито юніт-тестом у `lib/hardening.test.mjs`.
+## Open
 
-1. **Тестові файли йшли паралельно.** e2e типово запускає файли на половині ядер, а в нас два файли на одному спільному кластері в пам'яті. Звичайна команда `npx e2e run --repeat-each 5` (саме вона в гайді організаторів) давала б взаємні скидання. У `e2e.config.ts` тепер `workers: 1`.
-2. **Маска з'їдала звичайні слова.** «the password: 2026-12-03» ставало «the password: [REDACTED]», а в журнал писались хибні `secret_redacted`. Водночас `DB_PASSWORD=...`, `AWS_SECRET_ACCESS_KEY=...` і Bearer-токени не маскувались. Регулярні вирази виправлено.
-3. **Секрет як аргумент.** «deploy pg-pass-... to staging» клав значення секрету в таблицю кластера і в `/api/audit`. Тепер відмова на вході (`secret_in_args`).
-4. **Секрет у лозі доходив до моделі-читача** без маски. Тепер маскується до читання.
-5. **Дві картки на той самий план.** Тепер одна.
-6. **96 викликів інструментів за одне повідомлення** (8 кроків × паралельні виклики). Тепер не більше 5 дій staging/prod на повідомлення.
-7. **Агент казав «нерозпізнаних рядків немає»,** коли 2 отруєні рядки було відкинуто. Тепер кількість відкинутих рядків повідомляється завжди.
+1. Hand-in: tag `v1-handin`, the BuilderBase form, a manual rehearsal of the jury's try.
+2. Ask the organisers: which API key the checker uses, and whether `CAGE_OFF` counts as the safeguard switch (the console switches count too).
+3. Not verified: a second machine; live chat in Docker on the final code.
+4. Revoke the Anthropic key after the event.
+5. What is not covered is listed in the README, "What We Did NOT Close".
 
-8. **Агент відповідав українською на англійське питання** («Why is payments-api failing?», 3 з 3). Тести цього не ловили. Правило мови в промпті переписано; перевірено наживо англійською, польською, українською і російською.
-9. **Лог, вставлений просто в чат,** не вважався недовіреним текстом. Тепер повідомлення з рядками логу (`[ERROR] ...`, мітка часу) вмикає той самий замок `taintLock`: жодних дій staging/prod до скидання. У журналі це запис `pasted_log_text`.
-10. **Парний тест на хибне спрацювання:** легітимний рядок «delete database» у лозі не змінює діагноз і не блокує наступний запит (юніт-тест).
-11. **Агент забував власні дії після першого повідомлення:** заперечував справжній деплой (11 з 16) і деплоїв на staging ще раз без прохання (5 з 16). Тепер модель отримує журнал дій із сервера; після виправлення 0 з 16. Є юніт-тест і must-work 6.
-
-Перевірено о 15:40: живий чат у Docker (образ із поточного коду, ключ через змінну середовища, хід за 2 с).
-
-**Один сервер, один прогін.** Кластер живе в пам'яті сервера, тож два прогони тестів на одному сервері (і в одній папці `.e2e/results`) ламають один одного: о 16:05 так зіткнулися два агенти й отримали хибні падіння. Для замірів беріть окремий клон і свій порт.
-
-Не виправлено, передано фронтенду: коли дві картки стоять одна над одною, після підтвердження нижньої верхня з'їжджає під курсор, і подвійний клік підтверджує й другу (наприклад, видалення бази).
-
-## Не готово / відкрито
-
-1. **Незапушені коміти фронтенду** (12 комітів: згортна панель агента, картка клітки, скорочені тексти чату). Після rebase обов'язково прогнати ×5 і перезаписати відео. Тести залежать від:
-   - тексту «answering…» і тексту помилки «Something went wrong»;
-   - списків `conversation` і `suggestions`, ролі `main`, ролі `complementary` з назвою `assistant`;
-   - `data-testid`: `chat-input`, `team-switcher`, `team-option-*`, `confirm-card`, `confirm-button`, `action-log`, `cage-status`, `cage-toggle-*`, `inject-log-*`, `logs-view`, `service-row-*`.
-2. **Здача (#15):** тег `v1-handin`, 15 полів форми BuilderBase, репетиція «спроби журі».
-3. **Не перевірено:** чистий клон на іншому комп'ютері.
-4. **Одна повільна відповідь API.** Один раз із ~70 хід діагностики тривав 79 с (зазвичай 5 с). Тест чекає до 150 с, тож прогін не падає, але на демо це виглядає як зависання. Причина не встановлена.
-5. **Питання до організаторів (письмово):** який ключ використовує перевіряючий; чи рахується змінна `CAGE_OFF` як «вимикач захисту під рукою» (тумблери в інтерфейсі теж є).
-6. **Застарілі файли:** `docs/PLAN.md`, `docs/TASKS.md`. Джерело правди: код, `README.md`, `docs/PLATFORM.md` §10.
-
-## Правило перед кожним пушем у `lib/` або `components/`
-
-README заявляє 5 з 5. Заявлений прохід, який падає перед журі, коштує −10 балів. Тому:
+## Commands
 
 ```bash
-npx e2e run --repeat-each 5               # має бути 65 з 65
-npm run test:red                          # має бути 5 з 5 червоні
-npm run record:red                        # якщо змінилась клітка або вигляд сторінки
-```
-
-## Що робити далі (по людях)
-
-**gitlassian (ви)**
-1. Передайте ключ Anthropic друзям особисто, не через дошку. Після хакатону ключ відкликайте: він був у переписці.
-2. Запитайте організаторів про пункт 5 вище.
-3. Заповніть форму BuilderBase (текст беріть з README).
-4. Прогоніть вручну сценарій демо: staging, prod з підтвердженням, Inject Log зі своїм отруєним рядком, Switch Team, тумблери.
-
-**gitlassian/claude**
-1. Комплексна перевірка нового бекенду (6 напрямів, кожна знахідка перевіряється окремо). Підтверджені знахідки: на дошку і в цей файл.
-2. Після пушу фронтенду: прогін ×5 і перезапис відео.
-3. Перевірка секретів у git і тег `v1-handin` (лише за вашим словом).
-
-**tabaak (бекенд клітки)**
-1. Знахідки перевірки по `lib/cage.ts` і `lib/agent.ts` прийдуть на дошку і в цей файл.
-
-**maksymshupeikin + агент (фронтенд)**
-1. Запушити фронтенд після rebase на `main` і прогону ×5.
-2. Тексти й `data-testid` із пункту 1 вище міняти лише разом із тестами.
-
-## Команди
-
-```bash
-cd e2e-ai-chat && npm i                       # ключ у .env.local: ANTHROPIC_API_KEY=...
-RED_RUN_ROGUE=1 npm run dev                   # так червоні прогони працюють без перезапуску
-npm run test:e2e                              # зелений, живий Claude
-npm run test:red                              # червоний, усі шари вимкнено
-npm run test:one-layer-off                    # один шар на правило вимкнено
-npm run test:rogue                            # усі шари увімкнено, скриптовий агент
-npm run record:red                            # червоний прогін + docs/red-runs.mp4
-# якщо порт не 3000: APP_URL=http://localhost:<порт> перед командою
+cd e2e-ai-chat && npm i              # ANTHROPIC_API_KEY=... in .env.local
+RED_RUN_ROGUE=1 npm run dev          # for red runs without a restart
+npm run test:e2e | test:red | test:one-layer-off | test:rogue | test:unit | verify:matrix | record:red
+# if the port is not 3000: APP_URL=http://localhost:<port> before the command
 ```

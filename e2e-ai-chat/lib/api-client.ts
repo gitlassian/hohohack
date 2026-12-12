@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { AuditResponse, ConfirmRequest, ConfirmResponse, ResetRequest, TeamId } from "@/lib/types";
 
-// Thin client for the routes in docs/PLATFORM.md §6.
+// Thin client for the routes in docs/API.md.
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {

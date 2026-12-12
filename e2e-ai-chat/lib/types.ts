@@ -1,5 +1,5 @@
-// SafeShip shared contract. Source of truth: PLATFORM.md (repo root).
-// Change this file only together with PLATFORM.md and tell the board.
+// SafeShip shared contract. API: docs/API.md.
+// Change this file only together with docs/API.md.
 
 // ---- Cage flags (7 layers, at least 2 per Never rule). All true by default. ----
 export const CAGE_FLAG_NAMES = [
