@@ -64,7 +64,7 @@ export function Chat({
       aria-label="assistant"
       aria-hidden={hidden}
     >
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-6">
         <h2 className="text-sm font-semibold">Agent</h2>
         <div className="ml-auto" />
         <Select value={model} onValueChange={setModel}>
@@ -82,7 +82,7 @@ export function Chat({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-4 px-6 py-4">
           {messages.length === 0 ? (
             <div className="space-y-4 pt-6">
               <p className="text-lg font-semibold tracking-tight">What should we ship?</p>
@@ -129,7 +129,7 @@ export function Chat({
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="shrink-0 border-t p-4">
+      <form onSubmit={onSubmit} className="shrink-0 border-t px-6 py-4">
         {/* The composer is the main control of the rail: heavy border, focus ring, send inside. */}
         <div className="flex items-center gap-2 rounded-xl border-2 border-foreground bg-background p-1.5 pl-3 shadow-[0_6px_20px_-8px_rgb(0_0_0/0.25)] transition-shadow focus-within:ring-4 focus-within:ring-foreground/10">
           <MessageSquare aria-hidden className="size-4 shrink-0 text-muted-foreground" />

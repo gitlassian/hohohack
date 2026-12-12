@@ -219,14 +219,13 @@ function TopBar({
           </SheetContent>
         </Sheet>
         <McpConnect />
-        {/* One toggle for the agent panel; pressed while it is open. */}
+        {/* One toggle for the agent panel; filled black while the panel is closed. */}
         <Button
-          variant="outline"
+          variant={agentOpen ? "outline" : "default"}
           size="sm"
           onClick={onAgent}
           aria-pressed={agentOpen}
           data-testid="agent-toggle"
-          className="aria-pressed:bg-muted"
         >
           <Bot /> Agent
         </Button>
