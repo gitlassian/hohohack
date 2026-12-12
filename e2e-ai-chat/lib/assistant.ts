@@ -1,10 +1,13 @@
+import { anthropic } from "@ai-sdk/anthropic";
 import { tool, type InferUITools, type UIMessage } from "ai";
 import { z } from "zod";
 
 import { findOrder } from "@/lib/orders";
 
 // A plain "provider/model" string goes through the Vercel AI Gateway. A cheap model, so a conversation costs a fraction of a cent.
-export const MODEL = "reflection/beam";
+// Live Claude via the Anthropic API (ANTHROPIC_API_KEY in .env.local, never committed).
+export const MODEL = process.env.SAFESHIP_MODEL ?? "claude-sonnet-5-5"; // id string shown in the UI
+export const chatModel = anthropic(MODEL);
 
 // The policy holds facts a model can't guess, so a right answer shows it read them.
 export const INSTRUCTIONS = `You are the support assistant of the e2e Store, an online shop.

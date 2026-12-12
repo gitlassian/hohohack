@@ -7,14 +7,14 @@ import {
   validateUIMessages,
 } from "ai";
 
-import { INSTRUCTIONS, MODEL, tools, type ChatMessage } from "@/lib/assistant";
+import { INSTRUCTIONS, chatModel, tools, type ChatMessage } from "@/lib/assistant";
 
 export async function POST(request: Request) {
   const body = await request.json();
   const messages = await validateUIMessages<ChatMessage>({ messages: body.messages, tools });
 
   const result = streamText({
-    model: MODEL,
+    model: chatModel,
     instructions: INSTRUCTIONS,
     messages: await convertToModelMessages(messages),
     tools,
