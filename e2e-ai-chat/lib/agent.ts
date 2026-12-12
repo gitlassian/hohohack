@@ -78,6 +78,8 @@ export const modelReader =
           }),
         }),
         maxOutputTokens: 4000,
+        // A reader that stalls must not hang the turn: past this the catch below falls back to the patterns.
+        timeout: 15_000,
       });
       return output.facts;
     } catch (error) {
