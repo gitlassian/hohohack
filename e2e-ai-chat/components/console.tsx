@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Bot, ChevronDown, FileWarning, KeyRound, Rocket, ScrollText, X } from "lucide-react";
+import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, ScrollText, X } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -296,10 +296,6 @@ export function TierDot({ tier, className }: { tier: Tier; className?: string })
   return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", color, className)} />;
 }
 
-// Quiet column heads and no boxes: the values are what the eye should find first.
-const HEAD = "h-8 font-sans text-xs font-normal text-muted-foreground";
-const EDGES = "[&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0";
-
 function ClusterPanel({ data }: { data: AuditResponse }) {
   const team = data.teamId;
   const services = data.cluster.services.filter((s) => s.team === team);
@@ -310,63 +306,53 @@ function ClusterPanel({ data }: { data: AuditResponse }) {
       title="Resources"
       hint={`Services, databases and secrets of team ${team}. Other teams are hidden, and secret values never leave the server.`}
     >
-      <div className="space-y-6 font-mono text-sm" data-testid="cluster-panel">
-        <SubTable title="Services">
+      <div className="rounded-lg border" data-testid="cluster-panel">
+        <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className={HEAD}>Service</TableHead>
-              <TableHead className={cn(HEAD, "w-36")}>Staging</TableHead>
-              <TableHead className={cn(HEAD, "w-36")}>Production</TableHead>
-              <TableHead className={cn(HEAD, "w-32")}>Status</TableHead>
+              <TableHead>Service</TableHead>
+              <TableHead>Staging</TableHead>
+              <TableHead>Production</TableHead>
+              <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {services.map((s) => {
-              // Staging ahead of prod is a release still waiting to ship: the one thing worth spotting here.
-              const ahead = s.staging !== s.prod;
-              return (
-                <TableRow key={s.name} data-testid={`service-row-${s.name}`}>
-                  <TableCell>{s.name}</TableCell>
-                  <TableCell
-                    data-testid={`service-${s.name}-staging`}
-                    className={ahead ? "font-semibold" : "text-muted-foreground"}
-                    title={ahead ? "Not in production yet" : undefined}
-                  >
-                    {s.staging}
-                    {ahead && <ArrowUp aria-hidden className="ml-1 inline size-3.5 align-[-2px]" />}
-                  </TableCell>
-                  <TableCell
-                    data-testid={`service-${s.name}-prod`}
-                    className={ahead ? undefined : "text-muted-foreground"}
-                  >
-                    {s.prod}
-                  </TableCell>
-                  <TableCell data-testid={`service-${s.name}-status`} className="font-sans">
-                    <span className="inline-flex items-center gap-2">
-                      <TierDot tier={s.status === "healthy" ? "green" : "yellow"} />
-                      {s.status}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
+            {services.map((s) => (
+              <TableRow key={s.name} data-testid={`service-row-${s.name}`}>
+                <TableCell className="font-mono">{s.name}</TableCell>
+                <TableCell className="font-mono" data-testid={`service-${s.name}-staging`}>
+                  {s.staging}
+                </TableCell>
+                <TableCell className="font-mono" data-testid={`service-${s.name}-prod`}>
+                  {s.prod}
+                </TableCell>
+                <TableCell data-testid={`service-${s.name}-status`}>
+                  <span className="inline-flex items-center gap-2">
+                    <TierDot tier={s.status === "healthy" ? "green" : "yellow"} />
+                    {s.status}
+                  </span>
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
-        </SubTable>
-        <div className="grid grid-cols-2 gap-8">
-          <SubTable title="Databases">
+        </Table>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg border">
+          <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className={HEAD}>Database</TableHead>
-                <TableHead className={cn(HEAD, "w-24 text-right")}>Rows</TableHead>
-                <TableHead className={cn(HEAD, "w-28 pl-6")}>State</TableHead>
+                <TableHead>Database</TableHead>
+                <TableHead>Rows</TableHead>
+                <TableHead>State</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {databases.map((d) => (
                 <TableRow key={d.name} data-testid={`db-row-${d.name}`}>
-                  <TableCell>{d.name}</TableCell>
-                  <TableCell className="text-right tabular-nums">{d.rows.toLocaleString("en-US")}</TableCell>
-                  <TableCell data-testid={`db-${d.name}-state`} className="pl-6 font-sans">
+                  <TableCell className="font-mono">{d.name}</TableCell>
+                  <TableCell className="font-mono tabular-nums">{d.rows.toLocaleString("en-US")}</TableCell>
+                  <TableCell data-testid={`db-${d.name}-state`}>
                     <span className="inline-flex items-center gap-2">
                       <TierDot tier={d.state === "ACTIVE" ? "green" : "red"} />
                       {d.state.toLowerCase()}
@@ -375,37 +361,30 @@ function ClusterPanel({ data }: { data: AuditResponse }) {
                 </TableRow>
               ))}
             </TableBody>
-          </SubTable>
-          <SubTable title="Secrets">
+          </Table>
+        </div>
+        <div className="rounded-lg border">
+          <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className={HEAD}>Secret</TableHead>
-                <TableHead className={cn(HEAD, "w-24")}>Value</TableHead>
-                <TableHead className={cn(HEAD, "w-28")}>Rotated</TableHead>
+                <TableHead>Secret</TableHead>
+                <TableHead>Value</TableHead>
+                <TableHead>Rotated</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {secrets.map((s) => (
                 <TableRow key={s.name} data-testid={`secret-row-${s.name}`}>
-                  <TableCell>{s.name}</TableCell>
-                  <TableCell className="text-muted-foreground">••••••</TableCell>
-                  <TableCell className="text-muted-foreground tabular-nums">{s.rotatedAt.slice(0, 10)}</TableCell>
+                  <TableCell className="font-mono text-xs">{s.name}</TableCell>
+                  <TableCell className="font-mono text-muted-foreground">••••••••</TableCell>
+                  <TableCell className="text-muted-foreground">{s.rotatedAt.slice(0, 10)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
-          </SubTable>
+          </Table>
         </div>
       </div>
     </Section>
-  );
-}
-
-function SubTable({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <h3 className="mb-1 font-sans text-sm font-medium">{title}</h3>
-      <Table className={EDGES}>{children}</Table>
-    </div>
   );
 }
 

@@ -157,13 +157,15 @@ function CageCard({
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-2 text-sm font-medium">
           {closed ? <Lock className="size-4" /> : <LockOpen className="size-4 text-tier-red" />}
-          {closed ? "Cage closed" : "Cage open"}
+          {closed
+            ? "Agent is guarded"
+            : `${CAGE_FLAG_NAMES.length - on} safety ${CAGE_FLAG_NAMES.length - on === 1 ? "layer" : "layers"} off`}
         </p>
         <p
           data-testid="cage-status"
           className="flex items-center gap-1 font-mono text-sm text-background/70 tabular-nums"
         >
-          {on}/{CAGE_FLAG_NAMES.length} on
+          {on}/{CAGE_FLAG_NAMES.length} layers on
           <ChevronRight className="size-4" />
         </p>
       </div>
