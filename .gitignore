@@ -1,0 +1,21 @@
+# Local reference clone (not part of this repo)
+e2e-ai-chat/
+
+# Dependencies & build output
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# e2e runner output & caches
+.e2e/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+*.log
