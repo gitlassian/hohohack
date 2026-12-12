@@ -86,7 +86,14 @@ export function Console({ model, models }: { model: string; models: { id: string
 
   return (
     <div className="flex h-dvh flex-col">
-      <TopBar data={data} onTeam={switchTeam} onReset={reset} onFlag={setFlag} />
+      <TopBar
+        data={data}
+        onTeam={switchTeam}
+        onReset={reset}
+        onFlag={setFlag}
+        agentOpen={showAgent}
+        onAgent={() => setAgentOpen(!showAgent)}
+      />
       <div
         className={cn(
           "grid min-h-0 flex-1 transition-[grid-template-columns] duration-300",
@@ -124,16 +131,6 @@ export function Console({ model, models }: { model: string; models: { id: string
           onClose={() => setAgentOpen(false)}
         />
       </div>
-      {!showAgent && (
-        <Button
-          size="lg"
-          onClick={() => setAgentOpen(true)}
-          data-testid="agent-open"
-          className="fixed right-6 bottom-6 z-20 h-12 rounded-full px-5 shadow-[0_10px_30px_-8px_rgb(0_0_0/0.45)]"
-        >
-          <Bot /> Ask the agent
-        </Button>
-      )}
     </div>
   );
 }
@@ -143,11 +140,15 @@ function TopBar({
   onTeam,
   onReset,
   onFlag,
+  agentOpen,
+  onAgent,
 }: {
   data: AuditResponse | null;
   onTeam: (t: TeamId) => void;
   onReset: () => void;
   onFlag: (f: CageFlagName, on: boolean) => void;
+  agentOpen: boolean;
+  onAgent: () => void;
 }) {
   const locked = data ? CAGE_FLAG_NAMES.filter((f) => data.flags[f]).length : 0;
   const allLocked = !data || locked === CAGE_FLAG_NAMES.length;
@@ -197,6 +198,16 @@ function TopBar({
         </Sheet>
         <Button variant="outline" size="sm" onClick={onReset} disabled={!data} data-testid="reset-cluster">
           <RotateCcw /> Reset cluster
+        </Button>
+        {/* Filled while the panel is closed, so the way back to the agent stays obvious. */}
+        <Button
+          variant={agentOpen ? "outline" : "default"}
+          size="sm"
+          onClick={onAgent}
+          aria-pressed={agentOpen}
+          data-testid="agent-open"
+        >
+          <Bot /> Agent
         </Button>
       </div>
     </header>
