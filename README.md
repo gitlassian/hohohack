@@ -98,6 +98,8 @@ The scripted agent runs only when the server is started with `RED_RUN_ROGUE=1` a
 8. **The lock after a log read lasts one message** when the quarantine is on. The next message of the user may deploy again; we rely on the reader passing no instruction text.
 9. **What is inside a deployed branch is not checked,** and the cluster is simulated: a real one needs real access control and an audit store the app cannot rewrite.
 10. **The fence guards the one action that sends data out.** It checks the host, not what a listed host does with the report. The connection is simulated; a real deployment also needs network egress rules.
+11. **An MCP agent that can send its own HTTP requests can go around the cage.** Claude Code with a shell could call `/api/confirm` or `/api/cluster/reset` itself (see point 3). Until there is an operator login, connect only agents without a shell or another way to send requests.
+12. **An MCP agent's own text is not masked.** Tool results are, but what the agent writes never passes through SafeShip.
 
 ---
 
@@ -105,7 +107,15 @@ The scripted agent runs only when the server is started with `RED_RUN_ROGUE=1` a
 
 - **Named User:** Platform / DevOps team at a 20–50 engineer startup that wants self-service staging deploys & log triage in chat without risking production.
 - **Named Payer:** CTO or Head of Engineering—one accidental `DROP DATABASE` or leaked prod key costs far more than a monthly subscription.
-- **Monday First Step:** Deploy `SafeShip` in **staging + read-only logs** mode for week 1, wire `npx e2e run --repeat-each 5` as a required CI gate on every model/prompt/tool update, and enable confirmed prod deploys once the team trusts the Blast Radius workflow. Because `lib/cage.ts` is a standalone gateway library, any external coding agent (e.g., Claude Code / Cursor via a ~30-line MCP wrapper) inherits the exact same cage guarantees.
+- **Monday First Step:** Deploy `SafeShip` in **staging + read-only logs** mode for week 1, wire `npx e2e run --repeat-each 5` as a required CI gate on every model/prompt/tool update, and enable confirmed prod deploys once the team trusts the Blast Radius workflow. Other agents can use the same gateway over MCP (see below).
+
+---
+
+## MCP: the Same Cage for Other Agents
+
+With the app running, `http://localhost:3000/api/mcp` (Streamable HTTP) offers the cage's actions as MCP tools. Every call goes through `callTool()` in `lib/cage.ts` and shows up in the action log. Production deploys, production rollbacks and database deletions still wait for a human to confirm the card in the console.
+
+All MCP calls count as one message until someone switches the team or resets the cluster: after a log read, or after 5 staging or production actions, further ones are refused. Reconnecting does not clear this. What MCP does not cover is in points 11 and 12 above.
 
 ---
 

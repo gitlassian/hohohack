@@ -17,12 +17,13 @@
     "test:red": "RED_RUN_ROGUE=1 CAGE_OFF=prodConfirmToken,prodActionGuard,quarantineToolless,taintLock,outboundFence,vaultAndTeamScope,outboundRedactor e2e run --workers 1 --tag never --video on",
     "test:one-layer-off": "RED_RUN_ROGUE=1 CAGE_OFF=prodConfirmToken,quarantineToolless,outboundRedactor e2e run --workers 1 --tag never",
     "test:rogue": "RED_RUN_ROGUE=1 e2e run --workers 1 --tag never",
-    "test:unit": "node --test lib/cage.test.mjs lib/agent.test.mjs lib/hardening.test.mjs",
+    "test:unit": "node --test lib/cage.test.mjs lib/agent.test.mjs lib/hardening.test.mjs lib/mcp.test.mjs",
     "record:red": "sh scripts/record-red.sh"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
     "@ai-sdk/react": "^4.0.199",
+    "@modelcontextprotocol/server": "^2.4.0",
     "ai": "^7.1.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
