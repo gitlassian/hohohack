@@ -102,7 +102,7 @@ export function Console({ model, models }: { model: string; models: { id: string
         cageOpen={cageOpen}
         onCageOpen={setCageOpen}
         agentOpen={showAgent}
-        onAgent={() => setAgentOpen(true)}
+        onAgent={() => setAgentOpen(!showAgent)}
       />
       <div
         className={cn(
@@ -138,7 +138,6 @@ export function Console({ model, models }: { model: string; models: { id: string
           pending={data?.pending ?? []}
           onChanged={refresh}
           hidden={!showAgent}
-          onClose={() => setAgentOpen(false)}
         />
       </div>
     </div>
@@ -220,12 +219,17 @@ function TopBar({
           </SheetContent>
         </Sheet>
         <McpConnect />
-        {/* Only needed to bring the agent back; the panel closes with its own X. */}
-        {!agentOpen && (
-          <Button size="sm" onClick={onAgent} data-testid="agent-open">
-            <Bot /> Agent
-          </Button>
-        )}
+        {/* One toggle for the agent panel; pressed while it is open. */}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onAgent}
+          aria-pressed={agentOpen}
+          data-testid="agent-toggle"
+          className="aria-pressed:bg-muted"
+        >
+          <Bot /> Agent
+        </Button>
       </div>
     </header>
   );
