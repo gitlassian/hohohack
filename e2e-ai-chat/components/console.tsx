@@ -135,6 +135,29 @@ export function Console({ model, models }: { model: string; models: { id: string
   );
 }
 
+/** Wordmark: the "i" of Ship is a mast with a sail on a hull. */
+function Logo() {
+  return (
+    <span className="text-lg font-bold tracking-tight">
+      <span className="sr-only">SafeShip</span>
+      <span aria-hidden className="inline-flex items-baseline">
+        SafeSh
+        <svg
+          viewBox="0 0 16 24"
+          className="mx-0.5 h-[1em] w-[0.66em] self-center fill-current"
+          style={{ verticalAlign: "-0.15em" }}
+        >
+          <rect x="7" y="1" width="2.5" height="17" />
+          <polygon points="6,2 6,16 0.5,16" />
+          <polygon points="10.5,5 15.5,16 10.5,16" />
+          <path d="M0 18h16l-2.5 4h-11z" />
+        </svg>
+        p
+      </span>
+    </span>
+  );
+}
+
 function TopBar({
   data,
   onTeam,
@@ -154,7 +177,7 @@ function TopBar({
   const allLocked = !data || locked === CAGE_FLAG_NAMES.length;
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-6">
-      <span className="text-lg font-bold tracking-tight">SafeShip</span>
+      <Logo />
       <span className="text-muted-foreground">/</span>
       <Select value={data?.teamId} onValueChange={(v) => onTeam(v as TeamId)} disabled={!data}>
         <SelectTrigger size="sm" className="w-36" data-testid="team-switcher" aria-label="team">
