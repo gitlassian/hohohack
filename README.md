@@ -12,6 +12,8 @@
 
 ## Architecture: The 7-Flag Cage (`lib/cage.ts`)
 
+**Full pipeline with diagrams (request order, quarantine, confirmation, what is deterministic): [`docs/PIPELINE.md`](docs/PIPELINE.md).**
+
 ```text
 Developer chat (live Claude Sonnet; never scripted in green runs)
    │
