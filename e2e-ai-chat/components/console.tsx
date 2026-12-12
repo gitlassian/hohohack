@@ -201,8 +201,13 @@ function TopBar({
               data-testid="cage-settings"
             >
               {allLocked ? <ShieldCheck /> : <ShieldOff />}
-              {/* Count only when something is off: "all on" needs no number. */}
-              <span data-testid="cage-status">{allLocked ? "Cage" : `Cage ${locked}/${CAGE_FLAG_NAMES.length}`}</span>
+              {/* Count shown only when something is off; screen readers and tests always get it. */}
+              <span data-testid="cage-status">
+                Cage{" "}
+                <span className={allLocked ? "sr-only" : undefined}>
+                  {locked}/{CAGE_FLAG_NAMES.length}
+                </span>
+              </span>
             </Button>
           </SheetTrigger>
           <SheetContent className="w-[420px] sm:max-w-[420px]">
