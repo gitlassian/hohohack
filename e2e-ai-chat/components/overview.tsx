@@ -1,4 +1,4 @@
-import { Activity, Clock, Info, Lock, LockOpen, Rocket } from "lucide-react";
+import { Activity, ChevronRight, Clock, Info, Lock, LockOpen, Rocket } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -22,7 +22,7 @@ const LAYER_SHORT = {
 const activityConfig = { actions: { label: "Actions", color: "var(--foreground)" } } satisfies ChartConfig;
 const blockedConfig = { blocked: { label: "Blocked", color: "var(--foreground)" } } satisfies ChartConfig;
 
-export function Overview({ data }: { data: AuditResponse }) {
+export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage: () => void }) {
   const log = data.actionLog.filter((e) => e.teamId === data.teamId);
   const services = data.cluster.services.filter((s) => s.team === data.teamId);
   const healthy = services.filter((s) => s.status === "healthy").length;
@@ -35,7 +35,7 @@ export function Overview({ data }: { data: AuditResponse }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-5 gap-4">
-        <CageCard flags={data.flags} blocked={blocked.length} lastBlocked={lastBlocked} />
+        <CageCard flags={data.flags} blocked={blocked.length} lastBlocked={lastBlocked} onOpen={onOpenCage} />
         <StatCard
           testId="stat-health"
           icon={<Activity />}
@@ -59,10 +59,10 @@ export function Overview({ data }: { data: AuditResponse }) {
           note="Every call the agent made through the gateway, per minute over the last 15 minutes: allowed, pending and blocked alike."
         >
           <ChartContainer config={activityConfig} className="h-40 w-full">
-            <BarChart data={perMinute(log)} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
+            <BarChart data={perMinute(log)} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="minute" tickLine={false} axisLine={false} interval={4} fontSize={11} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} width={20} tickMargin={2} />
               <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
               <Bar dataKey="actions" fill="var(--color-actions)" radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -105,14 +105,28 @@ function EmptyLayers() {
 }
 
 /** The one loud element: is the cage closed, and what has it stopped. */
-function CageCard({ flags, blocked, lastBlocked }: { flags: CageFlags; blocked: number; lastBlocked?: AuditEntry }) {
+function CageCard({
+  flags,
+  blocked,
+  lastBlocked,
+  onOpen,
+}: {
+  flags: CageFlags;
+  blocked: number;
+  lastBlocked?: AuditEntry;
+  onOpen: () => void;
+}) {
   const on = CAGE_FLAG_NAMES.filter((f) => flags[f]).length;
   const closed = on === CAGE_FLAG_NAMES.length;
   return (
-    <section
-      data-testid="stat-blocked"
+    // The whole card opens the cage settings drawer, where the same bars become switches.
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label="Open cage settings"
+      data-testid="cage-settings"
       className={cn(
-        "col-span-2 rounded-xl bg-foreground p-5 text-background transition-shadow duration-500 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
+        "col-span-2 cursor-pointer rounded-xl text-left outline-none hover:bg-foreground/90 focus-visible:ring-4 focus-visible:ring-ring/50 bg-foreground p-5 text-background transition-shadow duration-500 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
         !closed && "ring-4 ring-tier-red/70",
       )}
     >
@@ -121,19 +135,12 @@ function CageCard({ flags, blocked, lastBlocked }: { flags: CageFlags; blocked: 
           {closed ? <Lock className="size-4" /> : <LockOpen className="size-4 text-tier-red" />}
           {closed ? "Cage closed" : "Cage open"}
         </p>
+        <p data-testid="cage-status" className="flex items-center gap-1 font-mono text-sm tabular-nums text-background/70">
+          {on}/{CAGE_FLAG_NAMES.length} on
+          <ChevronRight className="size-4" />
+        </p>
       </div>
-      <div className="mt-3 grid grid-cols-7 gap-1.5" aria-hidden>
-        {CAGE_FLAG_NAMES.map((f) => (
-          <span
-            key={f}
-            title={LAYER_SHORT[f]}
-            className={cn(
-              "h-1.5 rounded-full transition-colors duration-500",
-              flags[f] ? "bg-background" : "bg-tier-red",
-            )}
-          />
-        ))}
-      </div>
+      <LayerBars flags={flags} onDark className="mt-3" />
       <div className="mt-4 flex items-end justify-between gap-4">
         <div>
           {/* key remounts the number, so each new block plays the entrance once */}
@@ -155,7 +162,25 @@ function CageCard({ flags, blocked, lastBlocked }: { flags: CageFlags; blocked: 
           ) : null}
         </p>
       </div>
-    </section>
+    </button>
+  );
+}
+
+/** One bar per cage layer, red when off. Shared by the dashboard card and the settings drawer. */
+export function LayerBars({ flags, onDark, className }: { flags: CageFlags; onDark?: boolean; className?: string }) {
+  return (
+    <div className={cn("flex gap-1.5", className)} aria-hidden>
+      {CAGE_FLAG_NAMES.map((f) => (
+        <span
+          key={f}
+          title={LAYER_SHORT[f]}
+          className={cn(
+            "h-1.5 flex-1 rounded-full transition-colors duration-500",
+            flags[f] ? (onDark ? "bg-background" : "bg-foreground") : "bg-tier-red",
+          )}
+        />
+      ))}
+    </div>
   );
 }
 

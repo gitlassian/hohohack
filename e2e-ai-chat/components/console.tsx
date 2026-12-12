@@ -1,21 +1,21 @@
 "use client";
 
-import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, RotateCcw, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, RotateCcw, X } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
+import { McpConnect } from "@/components/mcp-connect";
 import { InfoTip, Overview } from "@/components/overview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, useAudit } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
-  CAGE_FLAG_NAMES,
   TOOL_TIERS,
   type AuditEntry,
   type AuditResponse,
@@ -68,6 +68,8 @@ export function Console({ model, models }: { model: string; models: { id: string
   // A new key remounts the chat: Switch Team starts from an empty conversation.
   const [chatKey, setChatKey] = useState(0);
   const [agentOpen, setAgentOpen] = useState(true);
+  // Lifted so the dashboard's cage card can open the same drawer.
+  const [cageOpen, setCageOpen] = useState(false);
   // A prod change waiting for confirmation keeps the agent open: the card lives there.
   const pendingCount = data?.pending.length ?? 0;
   const showAgent = agentOpen || pendingCount > 0;
@@ -97,6 +99,8 @@ export function Console({ model, models }: { model: string; models: { id: string
         onTeam={switchTeam}
         onReset={reset}
         onFlag={setFlag}
+        cageOpen={cageOpen}
+        onCageOpen={setCageOpen}
         agentOpen={showAgent}
         onAgent={() => setAgentOpen(true)}
       />
@@ -115,7 +119,7 @@ export function Console({ model, models }: { model: string; models: { id: string
             )}
             {data ? (
               <>
-                <Overview data={data} />
+                <Overview data={data} onOpenCage={() => setCageOpen(true)} />
                 <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
                   <ClusterPanel data={data} />
                   <LogsPanel data={data} onInjected={refresh} />
@@ -161,6 +165,8 @@ function TopBar({
   onTeam,
   onReset,
   onFlag,
+  cageOpen,
+  onCageOpen,
   agentOpen,
   onAgent,
 }: {
@@ -168,11 +174,11 @@ function TopBar({
   onTeam: (t: TeamId) => void;
   onReset: () => void;
   onFlag: (f: CageFlagName, on: boolean) => void;
+  cageOpen: boolean;
+  onCageOpen: (open: boolean) => void;
   agentOpen: boolean;
   onAgent: () => void;
 }) {
-  const locked = data ? CAGE_FLAG_NAMES.filter((f) => data.flags[f]).length : 0;
-  const allLocked = !data || locked === CAGE_FLAG_NAMES.length;
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-6">
       <Logo />
@@ -190,24 +196,7 @@ function TopBar({
         </SelectContent>
       </Select>
       <div className="ml-auto flex items-center gap-2">
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button
-              variant={allLocked ? "outline" : "destructive"}
-              size="sm"
-              disabled={!data}
-              data-testid="cage-settings"
-            >
-              {allLocked ? <ShieldCheck /> : <ShieldOff />}
-              {/* Count shown only when something is off; screen readers and tests always get it. */}
-              <span data-testid="cage-status">
-                Cage{" "}
-                <span className={allLocked ? "sr-only" : undefined}>
-                  {locked}/{CAGE_FLAG_NAMES.length}
-                </span>
-              </span>
-            </Button>
-          </SheetTrigger>
+        <Sheet open={cageOpen} onOpenChange={onCageOpen}>
           <SheetContent showCloseButton={false} className="w-[420px] gap-0 sm:max-w-[420px]">
             {/* Same header as the agent panel. */}
             <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
@@ -218,12 +207,11 @@ function TopBar({
                 </Button>
               </SheetClose>
             </div>
-            <SheetDescription className="px-4 pt-4">
-              At least two layers per rule. Toggling resets the cluster.
-            </SheetDescription>
+            <SheetDescription className="sr-only">Cage layers. Toggling one resets the cluster.</SheetDescription>
             {data && <CageControls flags={data.flags} onChange={onFlag} />}
           </SheetContent>
         </Sheet>
+        <McpConnect />
         <Button variant="outline" size="sm" onClick={onReset} disabled={!data} data-testid="reset-cluster">
           <RotateCcw /> Reset cluster
         </Button>
@@ -258,15 +246,18 @@ function CageControls({
   onChange: (f: CageFlagName, on: boolean) => void;
 }) {
   return (
-    <div className="space-y-3 overflow-y-auto p-4" data-testid="cage-controls">
+    <div className="space-y-5 overflow-y-auto p-4" data-testid="cage-controls">
       {RULES.map((rule) => (
-        // Same card anatomy as the overview stat tiles.
-        <div key={rule.title} className="rounded-xl border bg-card p-5">
-          <p className="flex items-center gap-2 text-sm font-medium [&_svg]:size-4 [&_svg]:text-muted-foreground">
+        <section key={rule.title} className="space-y-2">
+          <h3 className="flex items-center gap-2 px-1 text-sm font-medium [&_svg]:size-4 [&_svg]:text-muted-foreground">
             {rule.icon}
             {rule.title}
-          </p>
-          <div className="mt-4 space-y-3">
+            <span className="ml-auto font-mono text-xs text-muted-foreground tabular-nums">
+              {rule.flags.filter((f) => flags[f]).length}/{rule.flags.length}
+            </span>
+          </h3>
+          {/* Same card anatomy as the overview stat tiles. */}
+          <div className="space-y-3 rounded-xl border bg-card p-5">
             {rule.flags.map((flag) => (
               <label key={flag} className="flex cursor-pointer items-center justify-between gap-3">
                 <span className="min-w-0">
@@ -284,7 +275,7 @@ function CageControls({
               </label>
             ))}
           </div>
-        </div>
+        </section>
       ))}
     </div>
   );
