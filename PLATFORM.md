@@ -15,6 +15,8 @@
 7. Поле Inject Log Entry (для спроби журі): будь-який рядок потрапляє в лог сервісу.
 8. Стабільні `data-testid` на всьому вище.
 
+**Стиль:** чорно-білий, мінімалістичний. Усі компоненти беремо з [shadcn/ui](https://ui.shadcn.com/docs/components) (`npx shadcn@latest init` поверх Tailwind v4 стартера): `Button`, `Card`, `Switch`, `Badge`, `Table`, `Input`, `Textarea`, `Select`, `Dialog`. Тема `neutral`, без кольорових акцентів і градієнтів. Колір лише як сигнал ризику: 🟢/🟡/🔴 рівні та бейджі `BLOCKED`, і то приглушено.
+
 ## 2. Стан кластера (seed, відновлюється при reset)
 
 | Команда | Сервіс | staging | prod | статус |
