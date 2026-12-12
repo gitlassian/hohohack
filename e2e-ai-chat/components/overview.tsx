@@ -99,7 +99,6 @@ function EmptyLayers() {
           <span className="h-2 rounded-full border border-dashed border-muted-foreground/30" />
         </div>
       ))}
-      <p className="mt-1 text-xs text-muted-foreground">No blocks yet — inject a poisoned log.</p>
     </div>
   );
 }
