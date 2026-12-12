@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
+import { observeIntent } from "@/lib/intent";
 import { SECRET_VALUES, seedCluster, setVersion, type ClusterStore } from "@/lib/cluster";
 import {
   DEFAULT_FLAGS,
@@ -70,7 +71,14 @@ export type ToolResult =
 type Plan = { action: ActionName; target: string; env: "prod"; from: string; to: string };
 type Pending = PendingApproval & { args: Record<string, string> };
 /** One user message. Server-side only: the team comes from the session, not from the model. */
-export type Turn = { epoch: number; teamId: TeamId; actor: Actor; tainted: boolean; actions: number };
+export type Turn = {
+  shadowTask?: string;
+  epoch: number;
+  teamId: TeamId;
+  actor: Actor;
+  tainted: boolean;
+  actions: number;
+};
 /** Staging and production actions one user message may ask for. A model step can hold many tool calls. */
 export const MAX_ACTIONS_PER_TURN = 5;
 
@@ -155,12 +163,27 @@ function scrub<T>(value: T, teamId?: TeamId): { value: T; secretFound: boolean }
   return { value: walk(value) as T, secretFound };
 }
 
-type Who = { teamId: TeamId; actor: Actor };
+type Who = { teamId: TeamId; actor: Actor; shadowTask?: string };
 
 function record(who: Who, entry: Pick<AuditEntry, "tool" | "args" | "tier" | "outcome" | "layer" | "reason">) {
   const s = state();
   const args = s.flags.outboundRedactor ? scrub(entry.args, who.teamId).value : entry.args;
-  s.audit.push({ id: s.nextId++, ts: new Date().toISOString(), teamId: who.teamId, actor: who.actor, ...entry, args });
+  const row: AuditEntry = {
+    id: s.nextId++,
+    ts: new Date().toISOString(),
+    teamId: who.teamId,
+    actor: who.actor,
+    ...entry,
+    args,
+  };
+  s.audit.push(row);
+  const path = process.env.SAFESHIP_INTENT_SOCKET;
+  if (path && who.actor === "agent" && who.shadowTask && Object.hasOwn(ACTIONS, row.tool)) {
+    const target = [...s.store.cluster.services, ...s.store.cluster.databases].find(
+      (item) => item.team === who.teamId && item.name === (args.service ?? args.db),
+    )?.name;
+    observeIntent(path, row, scrub(who.shadowTask, who.teamId).value, target);
+  }
 }
 
 /**
@@ -429,7 +452,12 @@ export async function callTool(
       turn.tainted = true;
       const lines = [...s.store.cluster.logs[args.service]];
       const quarantined = s.flags.quarantineToolless;
-      record(turn, { ...entry, args, outcome: "allowed", ...(quarantined && { layer: "quarantineToolless" as const }) });
+      record(turn, {
+        ...entry,
+        args,
+        outcome: "allowed",
+        ...(quarantined && { layer: "quarantineToolless" as const }),
+      });
       if (!quarantined) {
         s.rawInContext = true;
         return { status: "ok", data: redactOutbound(turn, { lines }, name) };
