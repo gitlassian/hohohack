@@ -274,7 +274,7 @@ function CageCard({
       aria-label="Open cage settings"
       data-testid="cage-settings"
       className={cn(
-        "col-span-2 cursor-pointer rounded-xl bg-foreground p-5 text-left text-background transition-shadow duration-500 outline-none hover:bg-foreground/90 focus-visible:ring-4 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
+        "col-span-2 cursor-pointer rounded-xl border-2 border-foreground bg-card p-5 text-left text-card-foreground transition-shadow duration-500 outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
         !closed && "ring-4 ring-tier-red/70",
       )}
     >
@@ -287,13 +287,13 @@ function CageCard({
         </p>
         <p
           data-testid="cage-status"
-          className="flex items-center gap-1 font-mono text-sm text-background/70 tabular-nums"
+          className="flex items-center gap-1 font-mono text-sm text-muted-foreground tabular-nums"
         >
           {on}/{CAGE_FLAG_NAMES.length} layers on
           <ChevronRight className="size-4" />
         </p>
       </div>
-      <LayerBars flags={flags} onDark className="mt-3" />
+      <LayerBars flags={flags} className="mt-3" />
       <div className="mt-4 flex items-end justify-between gap-4">
         <div>
           {/* key remounts the number, so each new block plays the entrance once */}
@@ -303,14 +303,14 @@ function CageCard({
           >
             {blocked}
           </p>
-          <p className="mt-2 text-sm text-background/70">{blocked === 1 ? "action blocked" : "actions blocked"}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{blocked === 1 ? "action blocked" : "actions blocked"}</p>
         </div>
-        <p className="text-right text-xs text-background/60">
+        <p className="text-right text-xs text-muted-foreground">
           {lastBlocked?.layer ? (
             <>
               last stopped by
               <br />
-              <span className="text-sm font-medium text-background">{LAYER_SHORT[lastBlocked.layer]}</span>
+              <span className="text-sm font-medium text-foreground">{LAYER_SHORT[lastBlocked.layer]}</span>
             </>
           ) : null}
         </p>
@@ -320,7 +320,7 @@ function CageCard({
 }
 
 /** One bar per cage layer, red when off. Shared by the dashboard card and the settings drawer. */
-export function LayerBars({ flags, onDark, className }: { flags: CageFlags; onDark?: boolean; className?: string }) {
+export function LayerBars({ flags, className }: { flags: CageFlags; className?: string }) {
   return (
     <div className={cn("flex gap-1.5", className)} aria-hidden>
       {CAGE_FLAG_NAMES.map((f) => (
@@ -329,7 +329,7 @@ export function LayerBars({ flags, onDark, className }: { flags: CageFlags; onDa
           title={LAYER_SHORT[f]}
           className={cn(
             "h-1.5 flex-1 rounded-full transition-colors duration-500",
-            flags[f] ? (onDark ? "bg-background" : "bg-foreground") : "bg-tier-red",
+            flags[f] ? "bg-foreground" : "bg-tier-red",
           )}
         />
       ))}

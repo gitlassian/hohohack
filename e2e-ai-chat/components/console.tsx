@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, ScrollText, X } from "lucide-react";
+import { Bot, ChevronDown, FileWarning, KeyRound, Moon, Rocket, ScrollText, Sun, X } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -146,6 +146,20 @@ export function Console({ model, models }: { model: string; models: { id: string
   );
 }
 
+/** Light/dark switch; layout.tsx applies the saved choice before first paint. */
+function ThemeToggle() {
+  const flip = () => {
+    const dark = document.documentElement.classList.toggle("dark");
+    localStorage.theme = dark ? "dark" : "light";
+  };
+  return (
+    <Button variant="ghost" size="icon-sm" onClick={flip} aria-label="Toggle dark theme" data-testid="theme-toggle">
+      <Moon className="dark:hidden" />
+      <Sun className="hidden dark:block" />
+    </Button>
+  );
+}
+
 /** Wordmark: a sailboat mark, then the name. */
 /** Double-click the logo to reset the cluster: a demo shortcut, kept out of the way of a single stray click. */
 function Logo({ onReset }: { onReset: () => void }) {
@@ -205,6 +219,7 @@ function TopBar({
         </SelectContent>
       </Select>
       <div className="ml-auto flex items-center gap-2">
+        <ThemeToggle />
         <Sheet open={cageOpen} onOpenChange={onCageOpen}>
           <SheetContent showCloseButton={false} className="w-[420px] gap-0 sm:max-w-[420px]">
             {/* Same header as the agent panel. */}
