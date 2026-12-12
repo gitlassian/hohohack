@@ -102,6 +102,24 @@
   }
 }
 
+/* First-load placeholder: a light band sweeps across a muted block. */
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.shimmer {
+  --sk: color-mix(in oklch, var(--foreground) 8%, transparent);
+  --sk-hi: color-mix(in oklch, var(--foreground) 3%, transparent);
+  background: linear-gradient(90deg, var(--sk) 25%, var(--sk-hi) 50%, var(--sk) 75%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

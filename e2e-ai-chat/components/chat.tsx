@@ -48,6 +48,8 @@ export function Chat({
   const inputRef = useRef<HTMLInputElement>(null);
   const hydrated = useHydrated();
   const answering = status === "submitted" || status === "streaming";
+  // Text parts still typing out; "answering…" stays until they finish, so the tests read the whole answer.
+  const [typing, setTyping] = useState(0);
 
   // Where the audit log stood when each answer started, keyed by that answer's message id:
   // the trace under an answer shows the audit rows from its start to the next answer's start.
@@ -137,12 +139,18 @@ export function Chat({
             </div>
           ) : (
             <ol aria-label="conversation" className="flex flex-col gap-4">
-              {messages.map((m) => (
-                <Message key={m.id} message={m} trace={m.role === "assistant" ? traceFor(m.id) : []} />
+              {messages.map((m, i) => (
+                <Message
+                  key={m.id}
+                  message={m}
+                  trace={m.role === "assistant" ? traceFor(m.id) : []}
+                  live={i === messages.length - 1 && (answering || typing > 0)}
+                  onTyping={(d) => setTyping((t) => t + d)}
+                />
               ))}
             </ol>
           )}
-          {answering && (
+          {(answering || typing > 0) && (
             <p role="status" className="text-xs text-muted-foreground motion-safe:animate-pulse">
               answering…
             </p>
@@ -195,7 +203,17 @@ export function Chat({
   );
 }
 
-function Message({ message, trace }: { message: UIMessage; trace: AuditEntry[] }) {
+function Message({
+  message,
+  trace,
+  live,
+  onTyping,
+}: {
+  message: UIMessage;
+  trace: AuditEntry[];
+  live: boolean;
+  onTyping: (delta: number) => void;
+}) {
   if (message.role === "user") {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     return (
@@ -209,12 +227,12 @@ function Message({ message, trace }: { message: UIMessage; trace: AuditEntry[] }
   }
   return (
     <li className="flex flex-col gap-2 motion-safe:animate-in motion-safe:fade-in-0">
-      <p className="text-xs text-muted-foreground">assistant</p>
+      <span className="sr-only">assistant: </span>
       {message.parts.map((part, i) => {
         if (part.type === "text" && part.text) {
           return (
             <p key={i} className="text-sm whitespace-pre-wrap">
-              {part.text}
+              <Typed text={part.text} live={live} onTyping={onTyping} />
             </p>
           );
         }
@@ -236,6 +254,31 @@ function Message({ message, trace }: { message: UIMessage; trace: AuditEntry[] }
       <RequestTrace entries={trace} />
     </li>
   );
+}
+
+/**
+ * Types out text as it arrives. The server sends whole lines (its redactor holds text until a newline),
+ * so without this a one-line answer lands all at once. Old messages and reduced motion show in full.
+ */
+function Typed({ text, live, onTyping }: { text: string; live: boolean; onTyping: (delta: number) => void }) {
+  const [shown, setShown] = useState(() =>
+    live && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : text.length,
+  );
+  const busy = shown < text.length;
+  useEffect(() => {
+    if (!busy) return;
+    // Speeds up when far behind, so a long line never trails the stream by more than about a second.
+    const id = setTimeout(() => setShown((n) => Math.min(text.length, n + Math.max(2, Math.ceil((text.length - n) / 40)))), 16);
+    return () => clearTimeout(id);
+  }, [busy, shown, text.length]);
+  useEffect(() => {
+    if (!busy) return;
+    onTyping(1);
+    return () => onTyping(-1);
+    // onTyping is a fresh closure each render; only busy decides the count.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+  return text.slice(0, shown);
 }
 
 /** Blast radius card: the human confirms exactly this action; the hash binds the decision to it. */

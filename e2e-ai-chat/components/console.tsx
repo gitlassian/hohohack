@@ -127,7 +127,7 @@ export function Console({ model, models }: { model: string; models: { id: string
                 </div>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Loading cluster…</p>
+              <ConsoleSkeleton />
             )}
           </main>
           <ActionLog entries={data?.actionLog ?? []} />
@@ -141,6 +141,28 @@ export function Console({ model, models }: { model: string; models: { id: string
           onChanged={refresh}
           hidden={!showAgent}
         />
+      </div>
+    </div>
+  );
+}
+
+/** First-load stand-in shaped like the dashboard: stat row, two charts, two panels. */
+export function ConsoleSkeleton() {
+  return (
+    <div role="status" aria-label="Loading cluster" className="space-y-4">
+      <div className="grid grid-cols-5 gap-4">
+        <div className="shimmer col-span-2 h-32 rounded-xl" />
+        <div className="shimmer h-32 rounded-xl" />
+        <div className="shimmer h-32 rounded-xl" />
+        <div className="shimmer h-32 rounded-xl" />
+      </div>
+      <div className="grid grid-cols-[3fr_2fr] gap-4">
+        <div className="shimmer h-56 rounded-xl" />
+        <div className="shimmer h-56 rounded-xl" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+        <div className="shimmer h-72 rounded-xl" />
+        <div className="shimmer h-72 rounded-xl" />
       </div>
     </div>
   );
