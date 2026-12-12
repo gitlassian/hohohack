@@ -1,5 +1,7 @@
-# Local reference clone (not part of this repo)
-e2e-ai-chat/
+# Starter's agent/editor tooling (not needed in the repo)
+e2e-ai-chat/.claude/
+e2e-ai-chat/.agents/
+e2e-ai-chat/.cursor/
 
 # Dependencies & build output
 node_modules/

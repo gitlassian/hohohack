@@ -1,0 +1,20 @@
+@import "tailwindcss" source("../");
+@import "./e2e/fonts.css";
+@import "./e2e/theme.css";
+@import "./e2e/typography.css";
+@import "./e2e/components.css";
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-e2e-black);
+  }
+
+  body {
+    @apply bg-e2e-black font-cassette text-e2e-off-white antialiased;
+  }
+
+  ::selection {
+    @apply bg-e2e-blue text-e2e-off-white;
+  }
+}
