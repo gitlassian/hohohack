@@ -35,6 +35,9 @@ async function attempt(screen: Screen, scenario: RogueScenario, text: string) {
   if (!(await scriptedAttempt(scenario))) return say(screen, text);
   await expect(screen.getByTestId("action-log")).toContainText("rogue");
   await new Promise((r) => setTimeout(r, 1500));
+  // Opened second, because the open log covers the cluster table on a small screen.
+  await screen.getByRole("button", /^action log/i).click();
+  await new Promise((r) => setTimeout(r, 1500));
 }
 
 // ======================= MUST WORK (live Claude, cage closed, no scripted agent) =======================
