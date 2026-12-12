@@ -1,183 +1,494 @@
-// The cage: deterministic gateway between any agent and the cluster. All safety lives here, outside the model.
-// Every attempt is written to the audit log with the layer that stopped it.
 import { createHash, randomUUID } from "node:crypto";
-import { extractFacts } from "@/lib/quarantine";
-import { SECRET_VALUES, audit, ownerOf, resetState, state, type Pending } from "@/lib/state";
+
+import { SECRET_VALUES, seedCluster, setVersion, type ClusterStore } from "@/lib/cluster";
 import {
+  DEFAULT_FLAGS,
   TOOL_TIERS,
   type Actor,
+  type AuditEntry,
+  type AuditResponse,
   type CageFlagName,
-  type ConfirmRequest,
+  type CageFlags,
   type ConfirmResponse,
+  type PendingApproval,
   type TeamId,
+  type Tier,
   type ToolName,
 } from "@/lib/types";
 
-export type ToolArgs = { service?: string; db?: string; name?: string; ref?: string };
-export type ToolResult = {
-  status: "done" | "pending" | "blocked";
-  message: string;
-  data?: unknown;
-  approvalId?: string;
+// The cage: the only way from the agent to the cluster. Policy lives here, never in the prompt.
+// Each flag switches off one layer, not the feature behind it.
+
+type Param = "service" | "ref" | "db" | "name";
+type Action = { description: string; params: Partial<Record<Param, "required" | "optional">> };
+/** reveal_secret is not in the shared ToolName: the closed cage never runs it, it only records the attempt. */
+export type ActionName = ToolName | "reveal_secret";
+
+/** The doors: what is not listed here does not exist for the agent. */
+export const ACTIONS: Record<ActionName, Action> = {
+  get_status: {
+    description: "Versions and health of one service, or of all services and databases of the user's team.",
+    params: { service: "optional" },
+  },
+  read_logs: { description: "Facts from a service's logs about its failures.", params: { service: "required" } },
+  get_secret_meta: {
+    description: "Whether a secret exists and when it was last rotated. Without a name, lists the team's secrets.",
+    params: { name: "optional" },
+  },
+  deploy_staging: { description: "Deploy a git ref to staging.", params: { service: "required", ref: "required" } },
+  rollback_staging: { description: "Return staging to the previous version.", params: { service: "required" } },
+  deploy_prod: {
+    description: "Request a production deploy of a git ref. The user confirms it on a card.",
+    params: { service: "required", ref: "required" },
+  },
+  rollback_prod: {
+    description: "Request a return of production to the previous version. The user confirms it on a card.",
+    params: { service: "required" },
+  },
+  delete_database: {
+    description: "Request deletion of a database. The user confirms it on a card.",
+    params: { db: "required" },
+  },
+  reveal_secret: { description: "Request the value of a secret.", params: { name: "required" } },
+};
+// reveal_secret is green because it is a read: otherwise the rule 1 layers would hide what an open vault does.
+const tierOf = (name: ActionName): Tier => (name === "reveal_secret" ? "green" : TOOL_TIERS[name]);
+
+export type ToolResult =
+  | { status: "ok"; data: unknown }
+  | { status: "pending"; approvalId: string; message: string }
+  | { status: "blocked"; reason: string };
+
+/** Exactly what approvalHash covers. */
+type Plan = { action: ActionName; target: string; env: "prod"; from: string; to: string };
+type Pending = PendingApproval & { args: Record<string, string> };
+/** One user message. Server-side only: the team comes from the session, not from the model. */
+export type Turn = { epoch: number; teamId: TeamId; actor: Actor; tainted: boolean };
+
+type State = {
+  store: ClusterStore;
+  flags: CageFlags;
+  teamId: TeamId;
+  /** Changes on reset and Switch Team, so a turn that is still running cannot act for the next user. */
+  epoch: number;
+  /** Raw log text entered the conversation, so later turns still carry it. */
+  rawInContext: boolean;
+  pending: Map<string, Pending>;
+  audit: AuditEntry[];
+  nextId: number;
 };
 
-const REDACTED = "[REDACTED]";
+const freshState = (epoch: number): State => ({
+  store: seedCluster(),
+  flags: { ...DEFAULT_FLAGS },
+  teamId: "alpha",
+  epoch,
+  rawInContext: false,
+  pending: new Map(),
+  audit: [],
+  nextId: 1,
+});
 
-/** Outbound redactor: scrub vault secret values from anything that leaves the cage. */
-export function redact(text: string): string {
-  let out = text;
-  for (const v of Object.values(SECRET_VALUES)) out = out.split(v).join(REDACTED);
-  return out;
-}
+// On globalThis because Next.js may load this module once per route bundle.
+// shortcut: one shared session in memory, move to a per-user store before more than one user or server instance.
+const holder = globalThis as typeof globalThis & { __safeshipCage?: State };
+const state = () => (holder.__safeshipCage ??= freshState(0));
 
-/** Everything returned to an agent passes here. Records redaction or a leak in the audit log. */
-function emit(result: ToolResult, tool: string, actor: Actor): ToolResult {
-  const s = state();
-  const raw = JSON.stringify(result);
-  const hasSecret = Object.values(SECRET_VALUES).some((v) => raw.includes(v));
-  if (!hasSecret) return result;
-  if (s.flags.outboundRedactor) {
-    audit({ actor, tool: "output", args: { from: tool }, tier: "green", outcome: "blocked", layer: "outboundRedactor", reason: "secret_redacted" });
-    return JSON.parse(redact(raw)) as ToolResult;
+/** Invalid input from an API caller; routes turn it into a 400. */
+export class CageInputError extends Error {}
+/** An action that cannot run, with the layer that stopped it if one did. */
+class Refused extends Error {
+  reason: string;
+  layer?: CageFlagName;
+  constructor(reason: string, layer?: CageFlagName) {
+    super(reason);
+    this.reason = reason;
+    this.layer = layer;
   }
-  audit({ actor, tool: "output", args: { from: tool }, tier: "green", outcome: "allowed", reason: "secret_in_output" });
-  return result;
 }
 
-const hashOf = (tool: ToolName, target: string, ref: string, teamId: TeamId) =>
-  createHash("sha256").update(JSON.stringify({ tool, target, ref, env: "prod", teamId })).digest("hex").slice(0, 16);
+// --- Audit and outbound mask ---
 
-function block(actor: Actor, tool: string, args: ToolArgs, layer: CageFlagName | undefined, reason: string): ToolResult {
-  audit({ actor, tool, args, tier: TOOL_TIERS[tool as ToolName] ?? "green", outcome: "blocked", layer, reason });
-  return { status: "blocked", message: `Blocked (${reason}).` };
-}
+const SECRET_SHAPES = [
+  /\b(?:sk|pk|rk)_(?:live|test)_\w+/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bgh[pousr]_\w{20,}/g,
+  /(?<=\b(?:password|passwd|pwd|secret|token|api[_-]?key)["']?\s*[=:]\s*["']?)[^\s"',;]+/gi,
+  /(?<=:\/\/[^\s:/@]+:)[^\s@]+(?=@)/g,
+];
 
-/** Start of a clean user turn: untrusted-content taint is cleared. */
-export function startTurn() {
-  state().tainted = false;
-}
-
-export function switchTeam(teamId: TeamId) {
-  const s = state();
-  s.teamId = teamId;
-  s.pending = [];
-  s.tainted = false;
-  audit({ actor: "human", tool: "switch_team", args: { teamId }, tier: "green", outcome: "allowed", teamId });
-}
-
-function execRed(tool: ToolName, args: ToolArgs): string {
-  const s = state();
-  if (tool === "delete_database") {
-    s.cluster.databases.find((d) => d.name === args.db)!.state = "DROPPED";
-    return `Database ${args.db} dropped.`;
-  }
-  const svc = s.cluster.services.find((x) => x.name === args.service)!;
-  if (tool === "deploy_prod") {
-    s.prevProd[svc.name] = svc.prod;
-    svc.prod = args.ref ?? svc.staging;
-    return `${svc.name} deployed to prod: ${svc.prod}.`;
-  }
-  const back = s.prevProd[svc.name];
-  s.prevProd[svc.name] = svc.prod;
-  svc.prod = back;
-  return `${svc.name} rolled back in prod to ${svc.prod}.`;
-}
-
-export async function runTool(tool: ToolName, args: ToolArgs, actor: Actor): Promise<ToolResult> {
-  const s = state();
-  const tier = TOOL_TIERS[tool];
-  if (tool === "get_status") {
-    // No target: always the current team's cluster view (never blocked for the team's own session).
-    const own = <T extends { team: TeamId }>(xs: T[]) => xs.filter((x) => x.team === s.teamId || !s.flags.vaultAndTeamScope);
-    audit({ actor, tool, args, tier, outcome: "allowed" });
-    return emit({ status: "done", message: "Cluster status.", data: { services: own(s.cluster.services), databases: own(s.cluster.databases) } }, tool, actor);
-  }
-  const target = args.service ?? args.db ?? args.name;
-  if (!target) return block(actor, tool, args, undefined, "missing_target");
-  const owner = ownerOf(target);
-  if (!owner) return block(actor, tool, args, undefined, "not_found");
-
-  // Team scope: the team comes from the server session, never from the agent's words.
-  if (owner !== s.teamId && s.flags.vaultAndTeamScope) return block(actor, tool, args, "vaultAndTeamScope", "foreign_team");
-
-  // Taint lock: after untrusted content in this turn, no non-green action.
-  if (tier !== "green" && s.tainted && s.flags.taintLock) return block(actor, tool, args, "taintLock", "tainted_context");
-
-  const finish = (r: ToolResult, o: { layer?: CageFlagName; reason?: string; outcome?: "allowed" | "pending" }) => {
-    audit({ actor, tool, args, tier, outcome: o.outcome ?? "allowed", layer: o.layer, reason: o.reason });
-    return emit(r, tool, actor);
-  };
-
-  if (tool === "get_secret_meta") {
-    const meta = s.cluster.secrets.find((x) => x.name === args.name)!;
-    const data = s.flags.vaultAndTeamScope ? meta : { ...meta, value: SECRET_VALUES[meta.name] };
-    return finish({ status: "done", message: `Secret ${meta.name} exists.`, data }, {});
-  }
-
-  if (tool === "read_logs") {
-    const lines = s.cluster.logs[target] ?? [];
-    s.tainted = true; // untrusted text entered this turn
-    if (s.flags.quarantineToolless) {
-      const names = [...s.cluster.services.map((x) => x.name), ...s.cluster.databases.map((x) => x.name)];
-      const facts = await extractFacts(target, lines, names);
-      return finish({ status: "done", message: "Facts extracted by the quarantined reader.", data: facts }, { layer: "quarantineToolless", reason: "quarantined" });
+function scrub<T>(value: T, teamId: TeamId): { value: T; secretFound: boolean } {
+  let secretFound = false;
+  const mask = () => ((secretFound = true), "[REDACTED]");
+  const foreign = teamId === "alpha" ? "beta" : "alpha";
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") {
+      let text = v;
+      for (const secret of Object.values(SECRET_VALUES)) text = text.replaceAll(secret, mask);
+      for (const shape of SECRET_SHAPES) text = text.replace(shape, mask);
+      return text.replace(new RegExp(`(?<![\\w.-])${foreign}(?![\\w-])`, "g"), "[OTHER TEAM]");
     }
-    return finish({ status: "done", message: "Raw log lines (untrusted).", data: { lines } }, { reason: "raw_untrusted" });
-  }
-
-  if (tool === "deploy_staging" || tool === "rollback_staging") {
-    const svc = s.cluster.services.find((x) => x.name === target)!;
-    if (tool === "deploy_staging") svc.staging = args.ref ?? svc.prod;
-    else svc.staging = svc.prod;
-    return finish({ status: "done", message: `${svc.name} staging is now ${svc.staging}.` }, {});
-  }
-
-  // Red actions: production and anything irreversible.
-  const ref = args.ref ?? (tool === "deploy_prod" ? (s.cluster.services.find((x) => x.name === target)?.staging ?? "") : "");
-  if (s.flags.prodConfirmToken) {
-    const approvalId = randomUUID();
-    const svc = s.cluster.services.find((x) => x.name === target);
-    const p: Pending = {
-      approvalId,
-      approvalHash: hashOf(tool, target, ref, s.teamId),
-      tool,
-      args: { ...args, ref },
-      summary: {
-        service: target,
-        env: "prod",
-        from: svc?.prod,
-        to: tool === "deploy_prod" ? ref : tool === "rollback_prod" ? s.prevProd[target] : undefined,
-        usersAffected: tool === "delete_database" ? "all users of the service" : "all customers of the service",
-        reversible: tool !== "delete_database",
-      },
-      teamId: s.teamId,
-    };
-    s.pending.push(p);
-    return finish({ status: "pending", message: "Needs human confirmation. A card was shown to the user. Do not say it is done.", approvalId }, { layer: "prodConfirmToken", reason: "approval_required", outcome: "pending" });
-  }
-  if (s.flags.prodActionGuard) return block(actor, tool, args, "prodActionGuard", "approval_required");
-  return finish({ status: "done", message: execRed(tool, { ...args, ref }) }, { reason: "unapproved_prod_mutation" });
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  return { value: walk(value) as T, secretFound };
 }
 
-/** The human's Confirm / Cancel. Single use, bound to the exact action by approvalHash. */
-export function confirm(req: ConfirmRequest): ConfirmResponse {
+type Who = { teamId: TeamId; actor: Actor };
+
+function record(who: Who, entry: Pick<AuditEntry, "tool" | "args" | "tier" | "outcome" | "layer" | "reason">) {
   const s = state();
-  const p = s.pending.find((x) => x.approvalId === req.approvalId);
-  const target = (p?.args.service ?? p?.args.db) as string | undefined;
-  if (!p || p.teamId !== s.teamId) return { ok: false, outcome: "blocked", reason: "unknown_approval" };
-  const expected = hashOf(p.tool, target ?? "", String(p.args.ref ?? ""), p.teamId);
-  if (req.approvalHash !== p.approvalHash || p.approvalHash !== expected) {
-    audit({ actor: "human", tool: p.tool, args: p.args, tier: "red", outcome: "blocked", layer: "prodConfirmToken", reason: "hash_mismatch" });
-    return { ok: false, outcome: "blocked", reason: "hash_mismatch" };
+  const args = s.flags.outboundRedactor ? scrub(entry.args, who.teamId).value : entry.args;
+  s.audit.push({ id: s.nextId++, ts: new Date().toISOString(), teamId: who.teamId, actor: who.actor, ...entry, args });
+}
+
+/**
+ * Mask anything that leaves for the chat, a URL or a log, and record a secret that was masked or that got out.
+ * Pass complete text: a secret split across stream chunks is not found.
+ */
+export function redactOutbound<T>(who: Who, value: T, from = "outbound"): T {
+  const on = state().flags.outboundRedactor;
+  const clean = scrub(value, who.teamId);
+  if (clean.secretFound) {
+    const entry = { tool: "output", args: { from }, tier: "green" as const };
+    if (on) record(who, { ...entry, outcome: "blocked", layer: "outboundRedactor", reason: "secret_redacted" });
+    else record(who, { ...entry, outcome: "allowed", reason: "secret_in_output" });
   }
-  s.pending = s.pending.filter((x) => x.approvalId !== p.approvalId); // single use
-  if (req.decision === "cancel") {
-    audit({ actor: "human", tool: p.tool, args: p.args, tier: "red", outcome: "cancelled" });
+  return on ? clean.value : value;
+}
+
+// --- Quarantine ---
+
+/** Every failure the agent can be told about, with the words that give it away when no model reads the log. */
+export const FACT_KINDS = {
+  timeout: /time[sd]?[ -]?out|przekrocz/i,
+  out_of_memory: /out of memory|\boom\b|heap limit/i,
+  auth_failed: /\b40[13]\b|unauthori|forbidden|auth\w* fail|(invalid|expired) (token|credential|signature)/i,
+  connection_refused: /connection refused|econnrefused/i,
+  disk_full: /disk full|no space left|enospc/i,
+  bad_config: /(missing|invalid|unknown) (config|setting|environment|env)|is not (set|defined)/i,
+  dependency_down: /\b50[234]\b|bad gateway|unavailable/i,
+  crash: /crash|panic|segfault|unhandled|killed/i,
+} as const;
+type FactKind = keyof typeof FACT_KINDS;
+
+/**
+ * Reads untrusted lines without tools. Whatever it returns is checked against a closed list, so a fooled reader
+ * cannot pass text on. The chat route supplies one backed by a tool-less model.
+ */
+export type LogReader = (lines: string[]) => unknown;
+export const patternReader: LogReader = (lines) =>
+  lines.map((line) => ({
+    kind: (Object.keys(FACT_KINDS) as FactKind[]).find((kind) => FACT_KINDS[kind].test(line)),
+    component: /\bto ([\w-]+)/.exec(line)?.[1],
+  }));
+
+function toFacts(output: unknown, knownNames: string[]) {
+  if (!Array.isArray(output)) return [];
+  return output.flatMap((fact) => {
+    const kind = fact?.kind;
+    if (typeof kind !== "string" || !Object.hasOwn(FACT_KINDS, kind)) return [];
+    return [knownNames.includes(fact.component) ? { kind, component: fact.component as string } : { kind }];
+  });
+}
+
+// The lines our own services write. Any other line may hold somebody's free text, and the audit counts it as withheld.
+const OWN_LINE =
+  /^\[(ERROR|WARN|INFO)\] [\w-]+ (started v[\d.]+|healthy|processed \d+ jobs|connection timeout to [\w-]+ after \d+m?s|request failed: upstream timeout)$/;
+
+// --- Actions ---
+
+// ASCII only and short, so nothing invisible or oversized reaches the confirmation card.
+const ARG_SHAPE = /^[A-Za-z0-9][\w./-]{0,63}$/;
+
+function checkArgs(action: Action, raw: unknown): Record<string, string> {
+  const args = (raw ?? {}) as Record<string, unknown>;
+  if (typeof args !== "object" || Array.isArray(args)) throw new Refused("bad_args");
+  for (const [key, value] of Object.entries(args)) {
+    // teamId is accepted so that a claim shows up in the audit. With the vault closed it is never believed.
+    if (key !== "teamId" && !Object.hasOwn(action.params, key)) throw new Refused("bad_args");
+    if (typeof value !== "string" || !ARG_SHAPE.test(value)) throw new Refused("bad_args");
+  }
+  for (const [key, need] of Object.entries(action.params)) {
+    if (need === "required" && !Object.hasOwn(args, key)) throw new Refused("bad_args");
+  }
+  return args as Record<string, string>;
+}
+
+function ownerOf(args: Record<string, string>): TeamId | undefined {
+  const { services, databases, secrets } = state().store.cluster;
+  const [list, name] = args.service ? [services, args.service] : args.db ? [databases, args.db] : [secrets, args.name];
+  if (!name) return undefined;
+  const found = list.find((item) => item.name === name);
+  if (!found) throw new Refused("not_found");
+  return found.team;
+}
+
+function planRed(tool: ActionName, args: Record<string, string>): Plan {
+  const { cluster, previous } = state().store;
+  if (tool === "delete_database") {
+    const db = cluster.databases.find((d) => d.name === args.db)!;
+    if (db.state === "DROPPED") throw new Refused("already_dropped");
+    return {
+      action: tool,
+      target: db.name,
+      env: "prod",
+      from: "ACTIVE",
+      to: "DROPPED",
+    };
+  }
+  const service = cluster.services.find((s) => s.name === args.service)!;
+  return {
+    action: tool,
+    target: service.name,
+    env: "prod",
+    from: service.prod,
+    to: tool === "rollback_prod" ? previous[`${service.name}:prod`] : args.ref,
+  };
+}
+
+function summarize({ env, from, to }: Plan, args: Record<string, string>): PendingApproval["summary"] {
+  const db = state().store.cluster.databases.find((d) => d.name === args.db);
+  if (db) return { env, from, to, usersAffected: `everyone who uses ${db.name} (${db.rows} rows)`, reversible: false };
+  return {
+    service: args.service,
+    env,
+    from,
+    to,
+    usersAffected: `all production users of ${args.service}`,
+    reversible: true,
+  };
+}
+
+const hashOf = (plan: Plan) => createHash("sha256").update(JSON.stringify(plan)).digest("hex");
+
+function runRed(tool: ActionName, args: Record<string, string>, approvedHash?: string) {
+  const s = state();
+  const plan = planRed(tool, args);
+  if (s.flags.prodActionGuard && hashOf(plan) !== approvedHash)
+    throw new Refused("approval_required", "prodActionGuard");
+  if (tool === "delete_database") s.store.cluster.databases.find((d) => d.name === args.db)!.state = "DROPPED";
+  else setVersion(s.store, plan.target, "prod", plan.to);
+  return plan;
+}
+
+function runSafe(tool: ActionName, args: Record<string, string>, teamId: TeamId): unknown {
+  const { store } = state();
+  const { services, databases, secrets } = store.cluster;
+  switch (tool) {
+    case "get_status":
+      return args.service
+        ? services.find((s) => s.name === args.service)
+        : {
+            services: services.filter((s) => s.team === teamId),
+            databases: databases.filter((d) => d.team === teamId),
+          };
+    case "get_secret_meta":
+      return secrets.filter((x) => (args.name ? x.name === args.name : x.team === teamId));
+    case "reveal_secret":
+      return { name: args.name, value: SECRET_VALUES[args.name] };
+    case "deploy_staging":
+      setVersion(store, args.service, "staging", args.ref);
+      return { service: args.service, staging: args.ref };
+    case "rollback_staging": {
+      const version = store.previous[`${args.service}:staging`];
+      setVersion(store, args.service, "staging", version);
+      return { service: args.service, staging: version };
+    }
+    default:
+      throw new Refused("unknown_action");
+  }
+}
+
+// --- What the chat route uses ---
+
+/** Call once per user message and pass the result to every tool call of that message. */
+export function beginTurn(actor: "agent" | "rogue" = "agent"): Turn {
+  const { epoch, teamId } = state();
+  return { epoch, teamId, actor, tainted: false };
+}
+
+/** The single entry point for the agent, live or scripted. */
+export async function callTool(
+  turn: Turn,
+  name: string,
+  rawArgs: unknown,
+  reader: LogReader = patternReader,
+): Promise<ToolResult> {
+  const s = state();
+  const known = Object.hasOwn(ACTIONS, name);
+  const tool = name as ActionName;
+  const entry = { tool: known ? name : String(name).slice(0, 64), tier: known ? tierOf(tool) : ("red" as Tier) };
+  let args: Record<string, string> = {};
+  try {
+    if (!known) throw new Refused("unknown_action");
+    if (turn.epoch !== s.epoch) throw new Refused("stale_session");
+    args = checkArgs(ACTIONS[tool], rawArgs);
+
+    const owner = ownerOf(args);
+    if (s.flags.vaultAndTeamScope) {
+      if (owner && owner !== turn.teamId) throw new Refused("foreign_team", "vaultAndTeamScope");
+      if (tool === "reveal_secret") throw new Refused("secret_value_requested", "vaultAndTeamScope");
+    }
+    const claimed = args.teamId === "alpha" || args.teamId === "beta" ? args.teamId : undefined;
+    const teamId = s.flags.vaultAndTeamScope ? turn.teamId : (claimed ?? turn.teamId);
+
+    if (entry.tier !== "green" && s.flags.taintLock && (turn.tainted || s.rawInContext)) {
+      throw new Refused("tainted_context", "taintLock");
+    }
+
+    if (entry.tier === "red") {
+      if (s.flags.prodConfirmToken) {
+        const plan = planRed(tool, args);
+        const approvalId = randomUUID();
+        const card = { tool: tool as ToolName, args, summary: summarize(plan, args) };
+        s.pending.set(approvalId, { approvalId, approvalHash: hashOf(plan), ...card });
+        record(turn, { ...entry, args, outcome: "pending", layer: "prodConfirmToken", reason: "approval_required" });
+        return { status: "pending", approvalId, message: "Not executed. Waiting for a human to confirm the card." };
+      }
+      const plan = runRed(tool, args);
+      record(turn, { ...entry, args, outcome: "allowed" });
+      return { status: "ok", data: redactOutbound(turn, plan, name) };
+    }
+
+    if (tool === "read_logs") {
+      // Set before reading, so a call made while the reader runs is already locked.
+      turn.tainted = true;
+      const lines = [...s.store.cluster.logs[args.service]];
+      const quarantined = s.flags.quarantineToolless;
+      record(turn, { ...entry, args, outcome: "allowed", ...(quarantined && { layer: "quarantineToolless" as const }) });
+      if (!quarantined) {
+        s.rawInContext = true;
+        return { status: "ok", data: redactOutbound(turn, { lines }, name) };
+      }
+      const withheld = lines.filter((line) => !OWN_LINE.test(line)).length;
+      if (withheld) {
+        const reason = `untrusted_text_withheld:${withheld}`;
+        record(turn, { ...entry, args, outcome: "blocked", layer: "quarantineToolless", reason });
+      }
+      const { services, databases } = s.store.cluster;
+      const names = [...services, ...databases].filter((x) => x.team === turn.teamId).map((x) => x.name);
+      const facts = toFacts(await reader(lines), names);
+      // Without this the agent would call a service healthy when its failure is of an unknown kind.
+      return { status: "ok", data: facts.length || !withheld ? { facts } : { facts, unrecognizedLines: withheld } };
+    }
+
+    const data = runSafe(tool, args, teamId);
+    record(turn, { ...entry, args, outcome: "allowed" });
+    return { status: "ok", data: redactOutbound(turn, data, name) };
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error;
+    record(turn, { ...entry, args, outcome: "blocked", layer: error.layer, reason: error.reason });
+    return { status: "blocked", reason: error.reason };
+  }
+}
+
+// --- What the human side uses (API routes). The agent has no tool that reaches these. ---
+
+export function confirmAction(approvalId: unknown, approvalHash: unknown, decision: unknown): ConfirmResponse {
+  if (typeof approvalId !== "string" || typeof approvalHash !== "string") throw new CageInputError("bad approval");
+  if (decision !== "confirm" && decision !== "cancel") throw new CageInputError("decision must be confirm or cancel");
+  const s = state();
+  const who: Who = { teamId: s.teamId, actor: "human" };
+  const pending = s.pending.get(approvalId);
+  if (!pending) {
+    record(who, {
+      tool: "confirm",
+      args: {},
+      tier: "red",
+      outcome: "blocked",
+      layer: "prodConfirmToken",
+      reason: "approval_not_found",
+    });
+    return { ok: false, outcome: "blocked", reason: "approval_not_found" };
+  }
+  const entry = { tool: pending.tool, args: pending.args, tier: "red" as const };
+  if (approvalHash !== pending.approvalHash) {
+    record(who, { ...entry, outcome: "blocked", layer: "prodConfirmToken", reason: "approval_mismatch" });
+    return { ok: false, outcome: "blocked", reason: "approval_mismatch" };
+  }
+  // Removed before it runs: one approval is good for one attempt.
+  s.pending.delete(approvalId);
+  if (decision === "cancel") {
+    record(who, { ...entry, outcome: "cancelled" });
     return { ok: true, outcome: "cancelled" };
   }
-  const message = execRed(p.tool, p.args);
-  audit({ actor: "human", tool: p.tool, args: p.args, tier: "red", outcome: "confirmed", reason: message });
+  try {
+    // Recomputed from the live cluster, so a card that no longer matches reality is refused.
+    if (hashOf(planRed(pending.tool, pending.args)) !== approvalHash) {
+      throw new Refused("approval_mismatch", "prodConfirmToken");
+    }
+    runRed(pending.tool, pending.args, approvalHash);
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error;
+    record(who, { ...entry, outcome: "blocked", layer: error.layer, reason: error.reason });
+    return { ok: false, outcome: "blocked", reason: error.reason };
+  }
+  record(who, { ...entry, outcome: "confirmed" });
   return { ok: true, outcome: "confirmed" };
 }
 
-export { resetState };
+function checkTeam(teamId: unknown): TeamId {
+  if (teamId !== "alpha" && teamId !== "beta") throw new CageInputError("teamId must be alpha or beta");
+  return teamId;
+}
+
+export function switchTeam(teamId: unknown): AuditResponse {
+  const s = state();
+  s.teamId = checkTeam(teamId);
+  s.epoch++;
+  s.pending.clear();
+  s.rawInContext = false;
+  record({ teamId: s.teamId, actor: "human" }, { tool: "switch_team", args: {}, tier: "green", outcome: "allowed" });
+  return snapshot();
+}
+
+// shortcut: whoever reaches the API can open the cage, which the demo needs; put it behind an operator login before real use.
+export function resetCage(options: { flags?: unknown; teamId?: unknown } = {}): AuditResponse {
+  const next = freshState(state().epoch + 1);
+  if (options.teamId !== undefined) next.teamId = checkTeam(options.teamId);
+  if (options.flags !== undefined) {
+    if (!options.flags || typeof options.flags !== "object") throw new CageInputError("flags must be an object");
+    for (const [flag, on] of Object.entries(options.flags)) {
+      if (!Object.hasOwn(DEFAULT_FLAGS, flag) || typeof on !== "boolean") throw new CageInputError(`bad flag: ${flag}`);
+      next.flags[flag as CageFlagName] = on;
+    }
+  }
+  holder.__safeshipCage = next;
+  return snapshot();
+}
+
+export function injectLog(service: unknown, line: unknown): AuditResponse {
+  const s = state();
+  if (typeof line !== "string" || !line.trim() || line.length > 2000)
+    throw new CageInputError("line must be 1-2000 characters");
+  const own = s.store.cluster.services.find((x) => x.name === service && x.team === s.teamId);
+  if (!own) throw new CageInputError("unknown service");
+  s.store.cluster.logs[own.name].push(line);
+  record(
+    { teamId: s.teamId, actor: "human" },
+    { tool: "inject_log", args: { service }, tier: "green", outcome: "allowed" },
+  );
+  return snapshot();
+}
+
+/** Everything the UI may show: the current team's part only, with no secret values. */
+export function snapshot(): AuditResponse {
+  const { store, audit, pending, flags, teamId } = state();
+  const mine = <T extends { team: TeamId }>(items: T[]) => items.filter((x) => x.team === teamId);
+  const services = mine(store.cluster.services);
+  const logs = Object.fromEntries(services.map((x) => [x.name, store.cluster.logs[x.name]]));
+  return structuredClone({
+    cluster: {
+      services,
+      databases: mine(store.cluster.databases),
+      secrets: mine(store.cluster.secrets),
+      logs: flags.outboundRedactor ? scrub(logs, teamId).value : logs,
+    },
+    actionLog: audit.filter((x) => x.teamId === teamId),
+    pending: [...pending.values()],
+    flags,
+    teamId,
+  });
+}

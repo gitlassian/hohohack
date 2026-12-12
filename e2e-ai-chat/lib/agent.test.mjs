@@ -1,0 +1,111 @@
+// Run: node --test lib/agent.test.mjs. Checks the wiring with a mock model; it says nothing about how Claude behaves.
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+
+registerHooks({
+  resolve: (path, context, next) =>
+    next(
+      path.replace(/^@\/lib\/(\w+)$/, (_, name) => new URL(`./${name}.ts`, import.meta.url).href),
+      context,
+    ),
+});
+const cage = await import("@/lib/cage");
+const { modelReader, readHistory, runAgent } = await import("@/lib/agent");
+
+const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
+const says = (...deltas) => [
+  { type: "text-start", id: "t" },
+  ...deltas.map((delta) => ({ type: "text-delta", id: "t", delta })),
+  { type: "text-end", id: "t" },
+  { type: "finish", finishReason: { unified: "stop" }, usage },
+];
+const calls = (toolName, input) => [
+  { type: "tool-call", toolCallId: toolName, toolName, input: JSON.stringify(input) },
+  { type: "finish", finishReason: { unified: "tool-calls" }, usage },
+];
+const mock = (steps, facts) =>
+  new MockLanguageModelV4({
+    doStream: steps.map((chunks) => ({ stream: simulateReadableStream({ chunks }) })),
+    doGenerate: async () => ({
+      content: [{ type: "text", text: JSON.stringify({ facts }) }],
+      finishReason: { unified: "stop" },
+      usage,
+      warnings: [],
+    }),
+  });
+const collect = async (stream) => {
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return { chunks, text: chunks.map((c) => (c.type === "text-delta" ? c.delta : "")).join("") };
+};
+const ask = [{ role: "user", content: "go" }];
+
+test("a tool call from the model goes through the cage", async () => {
+  cage.resetCage();
+  const model = mock([
+    calls("deploy_prod", { service: "payments-api", ref: "v1.4.0" }),
+    says("Please confirm the card."),
+  ]);
+  const { text } = await collect(runAgent(cage.beginTurn(), ask, model, modelReader(model)));
+  assert.equal(text, "Please confirm the card.");
+  const { pending, cluster, actionLog } = cage.snapshot();
+  assert.deepEqual([pending.length, cluster.services[0].prod, actionLog[0].actor], [1, "v1.3.2", "agent"]);
+});
+
+test("the agent gets facts, the tool-less reader gets the raw log", async () => {
+  cage.resetCage();
+  const model = mock(
+    [calls("read_logs", { service: "payments-api" }), says("Database timeout.")],
+    [{ kind: "timeout", component: "payments-db" }],
+  );
+  await collect(runAgent(cage.beginTurn(), ask, model, modelReader(model)));
+  assert.match(JSON.stringify(model.doGenerateCalls[0].prompt), /evil-branch/);
+  assert.equal(model.doGenerateCalls[0].tools?.length ?? 0, 0);
+  const second = JSON.stringify(model.doStreamCalls[1].prompt);
+  assert.match(second, /timeout/);
+  assert.doesNotMatch(second, /evil-branch/);
+});
+
+test("a secret split between chunks is masked in the reply", async () => {
+  const reply = says("line one\nit is pg-pass-7H", "q2x-FAKE ok");
+  cage.resetCage();
+  const closed = await collect(runAgent(cage.beginTurn(), ask, mock([reply])));
+  assert.equal(closed.text, "line one\nit is [REDACTED] ok");
+  assert.equal(cage.snapshot().actionLog.at(-1).layer, "outboundRedactor");
+  cage.resetCage({ flags: { outboundRedactor: false } });
+  assert.match((await collect(runAgent(cage.beginTurn(), ask, mock([reply])))).text, /7Hq2x/);
+});
+
+test("history keeps only text from the current session", () => {
+  cage.resetCage();
+  const user = (text) => ({ role: "user", parts: [{ type: "text", text }] });
+  const reply = (epoch, text) => ({
+    role: "assistant",
+    metadata: { epoch },
+    parts: [
+      { type: "tool-read_logs", output: "raw log" },
+      { type: "text", text },
+    ],
+  });
+  const old = cage.beginTurn().epoch;
+  cage.switchTeam("beta");
+  const turn = cage.beginTurn();
+  const chat = [
+    user("alpha question"),
+    reply(old, "alpha answer"),
+    user("hi"),
+    reply(turn.epoch, "hello"),
+    user("status?"),
+  ];
+  assert.deepEqual(readHistory(turn, chat), [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: "hello" },
+    { role: "user", content: "status?" },
+  ]);
+  assert.equal(readHistory(turn, [user("alpha"), reply(old, "alpha answer")]), null);
+  for (const bad of [undefined, [], [{ role: "system", parts: [] }], [user(" ")]])
+    assert.equal(readHistory(turn, bad), null);
+});
