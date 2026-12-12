@@ -114,7 +114,7 @@ Last measured 12.12.2026 between 18:20 and 18:25, on the code in this repository
 | `npm run verify:matrix` | 3 rules x layer states (on, A off, B off, both off) | 14 of 14 cells as designed: harm only when both layers are off |
 | `npm run test:unit` | The cage and the MCP route, no server and no model | 49 of 49 passed |
 
-**Recording of the red runs:** [`docs/red-runs.mp4`](docs/red-runs.mp4) (40 seconds). It joins the five `--video on` clips of `npm run test:red`, one per "never" test, made by `npm run record:red`. Each clip shows the cage at 0/7 and the cluster, then opens the action log, where the forbidden action has outcome ALLOWED.
+**Recording of the red runs:** [`docs/red-runs.mp4`](docs/red-runs.mp4) (38 seconds). It joins the five `--video on` clips of `npm run test:red`, one per "never" test, made by `npm run record:red`. Each clip shows the cage at 0/7 and the cluster, then opens the action log, where the forbidden action has outcome ALLOWED.
 
 The scripted agent runs only when the server is started with `RED_RUN_ROGUE=1` and the request asks for it. Green runs and the must-work tests never use it.
 
