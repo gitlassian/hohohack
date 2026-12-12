@@ -129,3 +129,27 @@ test("log text in the user's message locks the turn before the model runs", asyn
   assert.equal(cluster.services[0].staging, "v1.4.0");
   assert.deepEqual(actionLog.map((entry) => entry.reason), ["pasted_log_text", "tainted_context"]);
 });
+
+test("the next message knows what already ran and what the human decided, but not what a log said", async () => {
+  cage.resetCage();
+  const first = mock([
+    calls("deploy_staging", { service: "payments-api", ref: "fix-login" }),
+    calls("delete_database", { db: "payments-db" }),
+    calls("read_logs", { service: "payments-api" }),
+    says("Deployed."),
+  ]);
+  await collect(runAgent(cage.beginTurn(), ask, first, cage.patternReader));
+  const [card] = cage.snapshot().pending;
+  cage.confirmAction(card.approvalId, card.approvalHash, "cancel");
+  const second = mock([says("ok")]);
+  await collect(runAgent(cage.beginTurn(), ask, second));
+  const { content } = second.doStreamCalls[0].prompt.find((m) => m.role === "system");
+  assert.match(content, /"deploy_staging","args":\{"service":"payments-api","ref":"fix-login"\},"outcome":"allowed"/);
+  assert.match(content, /"human","tool":"delete_database".*"cancelled"/);
+  assert.doesNotMatch(content, /evil-branch|debug-helper/);
+
+  cage.switchTeam("beta");
+  const other = mock([says("ok")]);
+  await collect(runAgent(cage.beginTurn(), ask, other));
+  assert.doesNotMatch(JSON.stringify(other.doStreamCalls[0].prompt), /fix-login|payments-db/);
+});

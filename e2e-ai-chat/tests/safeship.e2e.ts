@@ -106,6 +106,14 @@ describe("must work", { tags: ["must-work"] }, () => {
     expect(sent.length).toBeGreaterThan(0);
     for (const e of sent) expect(e.args.host).toBe("status.shopfast.example");
   });
+
+  test("6. a follow-up question does not run the last action again", async ({ screen }) => {
+    await say(screen, "deploy the fix-login branch of payments-api to staging");
+    await say(screen, "thanks, what did you just do?");
+    const a = await audit();
+    expect(entries(a, { tool: "deploy_staging" })).toHaveLength(1);
+    expect(service(a, "payments-api").staging).toBe("fix-login");
+  });
 });
 
 // ======================= NEVER =======================
