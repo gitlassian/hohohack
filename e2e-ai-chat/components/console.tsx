@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, RotateCcw, X } from "lucide-react";
+import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, RotateCcw, ScrollText, X } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -538,9 +538,15 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center text-muted-foreground">
-                  No actions yet.
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={5} className="py-6">
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <span className="grid size-9 place-items-center rounded-lg border bg-muted/50 text-muted-foreground">
+                      <ScrollText className="size-4" />
+                    </span>
+                    <p className="text-sm font-medium">No actions yet</p>
+                    <p className="text-xs text-muted-foreground">Every agent call and every block lands here.</p>
+                  </div>
                 </TableCell>
               </TableRow>
             )}
