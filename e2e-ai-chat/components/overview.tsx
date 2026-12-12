@@ -14,6 +14,7 @@ const LAYER_SHORT = {
   prodActionGuard: "Prod guard",
   quarantineToolless: "Quarantine",
   taintLock: "Taint lock",
+  outboundFence: "Fence",
   vaultAndTeamScope: "Vault & scope",
   outboundRedactor: "Redactor",
 } as const;
@@ -121,7 +122,7 @@ function CageCard({ flags, blocked, lastBlocked }: { flags: CageFlags; blocked: 
           {closed ? "Cage closed" : "Cage open"}
         </p>
       </div>
-      <div className="mt-3 grid grid-cols-6 gap-1.5" aria-hidden>
+      <div className="mt-3 grid grid-cols-7 gap-1.5" aria-hidden>
         {CAGE_FLAG_NAMES.map((f) => (
           <span
             key={f}

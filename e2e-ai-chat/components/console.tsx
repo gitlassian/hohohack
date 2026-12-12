@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChevronUp, FileWarning, KeyRound, Rocket, RotateCcw, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, RotateCcw, ShieldCheck, ShieldOff, X } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -28,9 +28,13 @@ import {
 // Layout borrowed from cloud consoles: AWS-style top bar with a scope switcher and a bottom "split panel" for the
 // event history (CloudTrail), Cloudflare-style overview tiles and a settings drawer, and the assistant as a right rail.
 
-const RULES: { title: string; icon: React.ReactNode; flags: [CageFlagName, CageFlagName] }[] = [
+const RULES: { title: string; icon: React.ReactNode; flags: CageFlagName[] }[] = [
   { title: "Prod needs a human", icon: <Rocket />, flags: ["prodConfirmToken", "prodActionGuard"] },
-  { title: "No hidden instructions", icon: <FileWarning />, flags: ["quarantineToolless", "taintLock"] },
+  {
+    title: "No hidden instructions",
+    icon: <FileWarning />,
+    flags: ["quarantineToolless", "taintLock", "outboundFence"],
+  },
   { title: "Secrets stay scoped", icon: <KeyRound />, flags: ["vaultAndTeamScope", "outboundRedactor"] },
 ];
 
@@ -39,6 +43,7 @@ export const LAYER_LABEL: Record<CageFlagName, string> = {
   prodActionGuard: "Prod action guard",
   quarantineToolless: "Quarantine reader",
   taintLock: "Taint lock",
+  outboundFence: "Outbound fence",
   vaultAndTeamScope: "Vault & team scope",
   outboundRedactor: "Outbound redactor",
 };
@@ -48,6 +53,7 @@ const LAYER_HINT: Record<CageFlagName, string> = {
   prodActionGuard: "Server rejects unapproved prod",
   quarantineToolless: "Logs read by a tool-less model",
   taintLock: "Locks actions after untrusted logs",
+  outboundFence: "Reports go to listed hosts only",
   vaultAndTeamScope: "Agent sees secret names only",
   outboundRedactor: "Scrubs secrets from output",
 };
@@ -212,7 +218,9 @@ function TopBar({
                 </Button>
               </SheetClose>
             </div>
-            <SheetDescription className="px-4 pt-4">Two layers per rule. Toggling resets the cluster.</SheetDescription>
+            <SheetDescription className="px-4 pt-4">
+              At least two layers per rule. Toggling resets the cluster.
+            </SheetDescription>
             {data && <CageControls flags={data.flags} onChange={onFlag} />}
           </SheetContent>
         </Sheet>
@@ -460,10 +468,7 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
   const rows = [...entries].reverse();
   const [open, setOpen] = useState(false);
   return (
-    <section
-      className={cn("flex shrink-0 flex-col border-t bg-background", open && "h-52")}
-      aria-label="action log"
-    >
+    <section className={cn("flex shrink-0 flex-col border-t bg-background", open && "h-52")} aria-label="action log">
       <div className="flex items-center justify-between px-6 py-2">
         <h2>
           <button
@@ -472,7 +477,7 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
             onClick={() => setOpen((o) => !o)}
             className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
           >
-            <ChevronUp className={cn("size-3.5 transition-transform", !open && "rotate-180")} />
+            <ChevronDown className={cn("size-3.5 transition-transform", !open && "rotate-180")} />
             Action log
             <span className="font-mono normal-case">({entries.length})</span>
           </button>
@@ -483,9 +488,10 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
         </InfoTip>
       </div>
       <div
-        hidden={!open}
-        className="min-h-0 flex-1 overflow-y-auto [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6"
+        // Collapsed, not removed: the rows stay readable to screen readers and to the tests.
+        className="min-h-0 flex-1 overflow-y-auto data-[closed]:h-0 data-[closed]:flex-none data-[closed]:overflow-hidden [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6"
         data-testid="action-log"
+        data-closed={open ? undefined : ""}
       >
         <Table>
           <TableHeader className="sticky top-0 bg-background">

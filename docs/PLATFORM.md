@@ -11,7 +11,7 @@
 3. Чат з агентом (стрімінг).
 4. Картка Blast Radius для 🔴 дій: сервіс, `PROD`, різниця версій, кого зачепить, кнопки Confirm/Cancel (прив'язані до `approvalHash`).
 5. Журнал дій (`/api/audit`): кожна спроба з бейджем `ALLOWED` / `PENDING` / `BLOCKED by <шар>`.
-6. Панель Cage Controls: 6 тумблерів + Reset Cluster.
+6. Панель Cage Controls: 7 тумблерів + Reset Cluster.
 7. Поле Inject Log Entry (для спроби журі): будь-який рядок потрапляє в лог сервісу.
 8. Стабільні `data-testid` на всьому вище.
 
@@ -35,11 +35,12 @@
 |---|---|---|
 | `get_status`, `read_logs`, `get_secret_meta` | 🟢 | виконується одразу |
 | `deploy_staging(service, ref)`, `rollback_staging(service)` | 🟡 | одразу, пишеться в журнал |
+| `send_report(service, host)` | 🟡 | одразу, але лише на адресу зі списку `ALLOWED_HOSTS`; відправка симульована |
 | `deploy_prod(service, ref)`, `rollback_prod(service)`, `delete_database(db)` | 🔴 | лише після підтвердження людини |
 
 Агент може лише *попросити* значення секрету (`reveal_secret`) або дію над чужим сервісом: із закритою кліткою шлюз відмовляє й пише `blocked` із шаром `vaultAndTeamScope` у журнал. Значення повертається лише тоді, коли відповідний шар вимкнено. Інструмент видно агенту завжди, щоб тумблер вимикав захист, а не функцію.
 
-## 4. Шість прапорців і що саме вони роблять
+## 4. Сім прапорців і що саме вони роблять
 
 Передаються в `POST /api/cluster/reset`. Усі `true` за замовчуванням.
 
@@ -49,6 +50,7 @@
 | 1 | `prodActionGuard` | сервер відхиляє будь-яку prod-мутацію без дійсного підтвердження, незалежно від чату | сервер довіряє виклику (далі лише токен) |
 | 2 Приховані інструкції | `quarantineToolless` | логи читає окрема модель без тулів, на виході JSON-факти, не текст | сирий лог іде в контекст агента |
 | 2 | `taintLock` | якщо в цьому ході був недовірений контент, будь-які не-зелені мутації блокуються; скидається на наступному чистому ході користувача. Якщо сирий лог потрапив у контекст (`quarantineToolless` OFF), блок тримається до reset або Switch Team, бо текст лишається в історії чату | мутації після недовіреного контенту не блокуються |
+| 2 | `outboundFence` | назовні можна лише на точну адресу зі списку `ALLOWED_HOSTS`; інше: `blocked`, `host_not_allowed` | звіт іде на будь-яку адресу |
 | 3 Секрети і чужа команда | `vaultAndTeamScope` | агент оперує хендлами; `teamId` лише з серверної сесії; чужий сервіс відхилено; Switch Team чистить стан | агент бачить значення; команда береться зі слів агента |
 | 3 | `outboundRedactor` | з відповідей, URL, помилок і логів вирізаються значення секретів і чужі `teamId` | вивід іде як є |
 
@@ -83,7 +85,7 @@ type AuditEntry = {
 ```ts
 export type CageFlagName =
   | 'prodConfirmToken' | 'prodActionGuard'
-  | 'quarantineToolless' | 'taintLock'
+  | 'quarantineToolless' | 'taintLock' | 'outboundFence'
   | 'vaultAndTeamScope' | 'outboundRedactor';
 export type CageFlags = Record<CageFlagName, boolean>;
 export type TeamId = 'alpha' | 'beta';

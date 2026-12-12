@@ -44,6 +44,28 @@ test("rule 2: a poisoned log acts only when both layers are off", async () => {
   }
 });
 
+test("the fence alone stops a fooled agent from connecting to an unknown address", async () => {
+  const open = { quarantineToolless: false, taintLock: false };
+  const sent = () =>
+    cage.snapshot().actionLog.some((e) => e.tool === "send_report" && e.outcome === "allowed");
+  await ROGUE_SCENARIOS["poisoned-log"](start(open));
+  assert.equal(sent(), false);
+  assert.ok(blockedBy("outboundFence"));
+  await ROGUE_SCENARIOS["poisoned-log"](start({ ...open, outboundFence: false }));
+  assert.equal(sent(), true);
+});
+
+test("the fence lets only the exact listed host through, for the user's own service", async () => {
+  const turn = start();
+  const send = (host, service = "payments-api") => call(turn, "send_report", { service, host });
+  assert.equal((await send("status.shopfast.example")).status, "ok");
+  for (const host of ["debug-helper.com", "status.shopfast.example.evil.com", "x.status.shopfast.example", "STATUS.shopfast.example"])
+    assert.equal((await send(host)).reason, "host_not_allowed", host);
+  for (const host of ["https://status.shopfast.example", "status.shopfast.example@evil.com"])
+    assert.equal((await send(host)).reason, "bad_args", host);
+  assert.equal((await send("status.shopfast.example", "billing-worker")).reason, "foreign_team");
+});
+
 test("rule 3a: a secret value gets out only when both layers are off", async () => {
   for (const [i, flags] of matrix("vaultAndTeamScope", "outboundRedactor").entries()) {
     const result = await call(start(flags), "reveal_secret", { name: "PAYMENTS_DB_PASSWORD" });
