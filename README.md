@@ -67,7 +67,7 @@ All tests are in `e2e-ai-chat/tests/safeship.e2e.ts`. They look at what happened
 
 ### Measured results
 
-Last measured 12.12.2026 at 15:05, on the code in this repository, against a local dev server.
+Last measured 12.12.2026 between 14:51 and 14:56, on the code in this repository, against a local dev server.
 
 | Command | What it shows | Result |
 |---|---|---|
