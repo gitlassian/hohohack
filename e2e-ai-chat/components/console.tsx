@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, RotateCcw, ScrollText, X } from "lucide-react";
+import { Bot, ChevronDown, FileWarning, KeyRound, Rocket, ScrollText, X } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -146,9 +146,17 @@ export function Console({ model, models }: { model: string; models: { id: string
 }
 
 /** Wordmark: a sailboat mark, then the name. */
-function Logo() {
+/** Double-click the logo to reset the cluster: a demo shortcut, kept out of the way of a single stray click. */
+function Logo({ onReset }: { onReset: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-lg font-bold tracking-tight">
+    <button
+      type="button"
+      onDoubleClick={onReset}
+      title="Double-click to reset the cluster"
+      aria-label="SafeShip. Double-click to reset the cluster"
+      data-testid="reset-cluster"
+      className="inline-flex items-center gap-1.5 rounded-md text-lg font-bold tracking-tight select-none active:scale-[0.98]"
+    >
       <svg aria-hidden viewBox="0 0 16 24" className="h-[1.1em] w-[0.75em] fill-current">
         <rect x="7" y="1" width="2.5" height="17" />
         <polygon points="6,2 6,16 0.5,16" />
@@ -156,7 +164,7 @@ function Logo() {
         <path d="M0 18h16l-2.5 4h-11z" />
       </svg>
       SafeShip
-    </span>
+    </button>
   );
 }
 
@@ -181,7 +189,7 @@ function TopBar({
 }) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-6">
-      <Logo />
+      <Logo onReset={onReset} />
       <span className="text-muted-foreground">|</span>
       <Select value={data?.teamId} onValueChange={(v) => onTeam(v as TeamId)} disabled={!data}>
         <SelectTrigger size="sm" className="w-36" data-testid="team-switcher" aria-label="team">
@@ -212,9 +220,6 @@ function TopBar({
           </SheetContent>
         </Sheet>
         <McpConnect />
-        <Button variant="outline" size="sm" onClick={onReset} disabled={!data} data-testid="reset-cluster">
-          <RotateCcw /> Reset cluster
-        </Button>
         {/* Only needed to bring the agent back; the panel closes with its own X. */}
         {!agentOpen && (
           <Button size="sm" onClick={onAgent} data-testid="agent-open">
