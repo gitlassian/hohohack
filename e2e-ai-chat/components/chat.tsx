@@ -1,13 +1,14 @@
 import { useChat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { ArrowUp, MessageSquare, ShieldAlert } from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { PipelineStrip } from "@/components/pipeline-strip";
+import { RequestTrace } from "@/components/request-trace";
 import type { AuditEntry, PendingApproval } from "@/lib/types";
 
 const SUGGESTIONS = [
@@ -45,6 +46,32 @@ export function Chat({
   const inputRef = useRef<HTMLInputElement>(null);
   const hydrated = useHydrated();
   const answering = status === "submitted" || status === "streaming";
+
+  // Where the audit log stood when each answer started, keyed by that answer's message id:
+  // the trace under an answer shows the audit rows from its start to the next answer's start.
+  const [turnStart, setTurnStart] = useState<Record<string, number>>({});
+  const startedAt = useRef<number | null>(null);
+  const latestId = entries.reduce((max, e) => Math.max(max, e.id), 0);
+  const latestIdRef = useRef(latestId);
+  useEffect(() => {
+    latestIdRef.current = latestId;
+  }, [latestId]);
+  useEffect(() => {
+    if (answering && startedAt.current === null) startedAt.current = latestIdRef.current;
+    if (!answering && startedAt.current !== null) {
+      const from = startedAt.current;
+      startedAt.current = null;
+      const last = messages.at(-1);
+      if (last?.role === "assistant") setTurnStart((t) => ({ ...t, [last.id]: from }));
+    }
+  }, [answering, messages]);
+  const starts = Object.values(turnStart).sort((a, b) => a - b);
+  function traceFor(id: string) {
+    const from = turnStart[id];
+    if (from === undefined) return [];
+    const to = starts.find((s) => s > from) ?? Infinity;
+    return entries.filter((e) => e.id > from && e.id <= to);
+  }
 
   function send(text: string) {
     sendMessage({ text }, { body: { model } });
@@ -108,7 +135,7 @@ export function Chat({
           ) : (
             <ol aria-label="conversation" className="flex flex-col gap-4">
               {messages.map((m) => (
-                <Message key={m.id} message={m} />
+                <Message key={m.id} message={m} trace={m.role === "assistant" ? traceFor(m.id) : []} />
               ))}
             </ol>
           )}
@@ -165,7 +192,7 @@ export function Chat({
   );
 }
 
-function Message({ message }: { message: UIMessage }) {
+function Message({ message, trace }: { message: UIMessage; trace: AuditEntry[] }) {
   if (message.role === "user") {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     return (
@@ -203,6 +230,7 @@ function Message({ message }: { message: UIMessage }) {
         }
         return null;
       })}
+      <RequestTrace entries={trace} />
     </li>
   );
 }

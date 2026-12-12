@@ -89,7 +89,7 @@ export function PipelineStrip({
             data-state={state[s.id]}
             className="flex min-w-0 flex-1 items-center gap-1"
           >
-            <div className="flex min-w-0 flex-col items-center gap-1">
+            <div className="flex w-14 min-w-0 shrink-0 flex-col items-center gap-1">
               <span
                 className={cn(
                   "flex size-5 items-center justify-center rounded-full border text-muted-foreground",
@@ -112,7 +112,7 @@ export function PipelineStrip({
               </span>
               <span
                 className={cn(
-                  "truncate text-center text-[10px] leading-tight",
+                  "text-center text-[10px] leading-tight text-balance",
                   state[s.id] === "blocked" ? "font-medium text-destructive" : "text-muted-foreground",
                 )}
               >
