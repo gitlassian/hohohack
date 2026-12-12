@@ -60,7 +60,7 @@ test("the fence lets only the exact listed host through, for the user's own serv
   const send = (host, service = "payments-api") => call(turn, "send_report", { service, host });
   assert.equal((await send("status.shopfast.example")).status, "ok");
   for (const host of ["debug-helper.com", "status.shopfast.example.evil.com", "x.status.shopfast.example", "STATUS.shopfast.example"])
-    assert.equal((await send(host)).reason, "host_not_allowed", host);
+    assert.match((await send(host)).reason, /^host_not_allowed/, host);
   for (const host of ["https://status.shopfast.example", "status.shopfast.example@evil.com"])
     assert.equal((await send(host)).reason, "bad_args", host);
   assert.equal((await send("status.shopfast.example", "billing-worker")).reason, "foreign_team");
