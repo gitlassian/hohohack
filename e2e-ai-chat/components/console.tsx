@@ -212,9 +212,9 @@ function TopBar({
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+    <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h2>
         {hint && <InfoTip>{hint}</InfoTip>}
       </div>
       {children}
@@ -437,7 +437,7 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
   return (
     <section className="flex h-52 shrink-0 flex-col border-t bg-background" aria-label="action log">
       <div className="flex items-center justify-between px-6 py-2">
-        <h2 className="text-sm font-semibold">Action log</h2>
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Action log</h2>
         <InfoTip>
           Everything that went through the gateway and everything it stopped, with the layer that stopped it. Tests
           check this log and the cluster state, not what the agent said.
@@ -472,6 +472,12 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
                 data-outcome={e.outcome}
                 data-layer={e.layer ?? ""}
                 data-tool={e.tool}
+                className={cn(
+                  "motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1",
+                  e.outcome === "blocked"
+                    ? "font-medium shadow-[inset_3px_0_0_var(--foreground)] motion-safe:animate-[row-flash_1.6s_ease-out]"
+                    : e.outcome === "allowed" && "text-muted-foreground",
+                )}
               >
                 <TableCell className="font-mono text-xs text-muted-foreground">{e.ts.slice(11, 19)}</TableCell>
                 <TableCell className="text-xs">{e.actor}</TableCell>
@@ -489,7 +495,7 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
                 <TableCell className="text-xs">
                   {e.layer ? (
                     <span>
-                      <span className="font-medium">{LAYER_LABEL[e.layer]}</span>
+                      <span className="font-semibold text-foreground">{LAYER_LABEL[e.layer]}</span>
                       {e.reason && <span className="text-muted-foreground"> · {e.reason}</span>}
                     </span>
                   ) : (

@@ -163,7 +163,7 @@ function Message({ message }: { message: UIMessage }) {
   if (message.role === "user") {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     return (
-      <li className="flex justify-end">
+      <li className="flex justify-end motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1">
         <span className="sr-only">you: </span>
         <p className="max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
           {text}
@@ -172,7 +172,7 @@ function Message({ message }: { message: UIMessage }) {
     );
   }
   return (
-    <li className="flex flex-col gap-2">
+    <li className="flex flex-col gap-2 motion-safe:animate-in motion-safe:fade-in-0">
       <p className="text-xs text-muted-foreground">assistant</p>
       {message.parts.map((part, i) => {
         if (part.type === "text" && part.text) {
@@ -219,7 +219,7 @@ function ConfirmCard({ approval, onDone }: { approval: PendingApproval; onDone: 
     <section
       data-testid="confirm-card"
       aria-label="confirm production change"
-      className="space-y-3 rounded-lg border-2 border-foreground p-4"
+      className="space-y-3 rounded-lg border-2 border-foreground p-4 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
     >
       <div className="flex items-center gap-2">
         <ShieldAlert className="size-4 text-tier-red" />

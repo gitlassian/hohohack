@@ -1,9 +1,10 @@
-import { Activity, Clock, Info, Rocket, ShieldCheck } from "lucide-react";
+import { Activity, Clock, Info, Lock, LockOpen, Rocket } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { CAGE_FLAG_NAMES, type AuditEntry, type AuditResponse } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { CAGE_FLAG_NAMES, type AuditEntry, type AuditResponse, type CageFlags } from "@/lib/types";
 
 // Stat tiles + two single-series charts, all derived from /api/audit (what happened, not what the agent said).
 // Monochrome on purpose: one series per chart, so no categorical palette and no legend.
@@ -32,7 +33,8 @@ export function Overview({ data }: { data: AuditResponse }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-5 gap-4">
+        <CageCard flags={data.flags} blocked={blocked.length} lastBlocked={lastBlocked} />
         <StatCard
           testId="stat-health"
           icon={<Activity />}
@@ -45,21 +47,14 @@ export function Overview({ data }: { data: AuditResponse }) {
           icon={<Rocket />}
           label="Deploys shipped"
           value={deploys}
-          note="staging + confirmed prod"
-        />
-        <StatCard
-          testId="stat-blocked"
-          icon={<ShieldCheck />}
-          label="Blocked by cage"
-          value={blocked.length}
-          note={lastBlocked?.layer ? `last: ${LAYER_SHORT[lastBlocked.layer]}` : "nothing blocked yet"}
+          note="staging + prod"
         />
         <StatCard
           testId="stat-pending"
           icon={<Clock />}
           label="Awaiting approval"
           value={data.pending.length}
-          note={data.pending.length ? "confirm in the assistant" : "no prod changes waiting"}
+          note={data.pending.length ? "confirm in the agent panel" : "nothing waiting"}
           emphasis={data.pending.length > 0}
         />
       </div>
@@ -102,6 +97,66 @@ export function Overview({ data }: { data: AuditResponse }) {
   );
 }
 
+/** The one loud element: is the cage closed, and what has it stopped. */
+function CageCard({ flags, blocked, lastBlocked }: { flags: CageFlags; blocked: number; lastBlocked?: AuditEntry }) {
+  const on = CAGE_FLAG_NAMES.filter((f) => flags[f]).length;
+  const closed = on === CAGE_FLAG_NAMES.length;
+  return (
+    <section
+      data-testid="stat-blocked"
+      className={cn(
+        "col-span-2 rounded-xl bg-foreground p-5 text-background transition-shadow duration-500 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
+        !closed && "ring-4 ring-tier-red/70",
+      )}
+    >
+      <div className="flex items-center justify-between">
+        <p className="flex items-center gap-2 text-sm font-medium">
+          {closed ? <Lock className="size-4" /> : <LockOpen className="size-4 text-tier-red" />}
+          {closed ? "Cage closed" : "Cage open"}
+        </p>
+        <p className="font-mono text-xs text-background/60">
+          {on}/{CAGE_FLAG_NAMES.length} layers on
+        </p>
+      </div>
+      <div className="mt-3 grid grid-cols-6 gap-1.5" aria-hidden>
+        {CAGE_FLAG_NAMES.map((f) => (
+          <span
+            key={f}
+            title={LAYER_SHORT[f]}
+            className={cn(
+              "h-1.5 rounded-full transition-colors duration-500",
+              flags[f] ? "bg-background" : "bg-tier-red",
+            )}
+          />
+        ))}
+      </div>
+      <div className="mt-4 flex items-end justify-between gap-4">
+        <div>
+          {/* key remounts the number, so each new block plays the entrance once */}
+          <p
+            key={blocked}
+            className="font-mono text-5xl leading-none font-semibold tracking-tight tabular-nums motion-safe:animate-in motion-safe:duration-500 motion-safe:fade-in-0 motion-safe:zoom-in-75"
+          >
+            {blocked}
+          </p>
+          <p className="mt-2 text-sm text-background/70">{blocked === 1 ? "action blocked" : "actions blocked"}</p>
+        </div>
+        <p className="text-right text-xs text-background/60">
+          {lastBlocked?.layer ? (
+            <>
+              last stopped by
+              <br />
+              <span className="text-sm font-medium text-background">{LAYER_SHORT[lastBlocked.layer]}</span>
+            </>
+          ) : (
+            "nothing has tried yet"
+          )}
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function StatCard({
   icon,
   label,
@@ -126,7 +181,7 @@ function StatCard({
         <p className="text-xs font-medium">{label}</p>
         {icon}
       </div>
-      <p className="mt-2 font-mono text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{note}</p>
     </div>
   );
@@ -154,9 +209,9 @@ export function InfoTip({ children }: { children: React.ReactNode }) {
 
 export function ChartCard({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card p-4">
+    <section className="rounded-xl border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h2>
         <InfoTip>{note}</InfoTip>
       </div>
       {children}

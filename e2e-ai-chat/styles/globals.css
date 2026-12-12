@@ -66,6 +66,16 @@
   --color-tier-red: var(--tier-red);
 }
 
+/* A blocked row arrives highlighted, then settles: the cage just did its job. */
+@keyframes row-flash {
+  from {
+    background-color: color-mix(in oklch, var(--tier-red) 18%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
