@@ -36,6 +36,7 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
   const blocked = log.filter((e) => e.outcome === "blocked");
   const lastBlocked = blocked.at(-1);
   const traffic = useTraffic();
+  const live = Object.values(traffic).some((n) => n > 0);
 
   return (
     <div className="space-y-4">
@@ -67,8 +68,20 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
             <ComposedChart data={perMinute(log, traffic)} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="minute" tickLine={false} axisLine={false} interval={4} fontSize={11} />
+              {/* With live traffic the left axis counts jobs (4k, 10k) and the agent's calls get their own on the right. */}
+              <YAxis
+                yAxisId="traffic"
+                hide={!live}
+                tickFormatter={compact}
+                tickLine={false}
+                axisLine={false}
+                fontSize={11}
+                width={32}
+                tickMargin={2}
+              />
               <YAxis
                 yAxisId="actions"
+                orientation={live ? "right" : "left"}
                 allowDecimals={false}
                 tickLine={false}
                 axisLine={false}
@@ -76,7 +89,6 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
                 width={20}
                 tickMargin={2}
               />
-              <YAxis yAxisId="traffic" orientation="right" hide />
               <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
               <Area
                 yAxisId="traffic"
@@ -278,6 +290,10 @@ export function ChartCard({ title, note, children }: { title: string; note: stri
     </section>
   );
 }
+
+const compactFormat = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+/** 4000 -> "4k", 12500 -> "12.5k". */
+const compact = (n: number) => compactFormat.format(n).toLowerCase();
 
 /** Jobs per minute from the demo traffic generator (GET /api/sim), polled like the audit. Only with /?live=1. */
 function useTraffic() {
