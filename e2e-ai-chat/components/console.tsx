@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Lock, LockOpen, RotateCcw, Settings2 } from "lucide-react";
+import { Bot, RotateCcw, ShieldCheck, ShieldOff } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -199,13 +199,10 @@ function TopBar({
               size="sm"
               disabled={!data}
               data-testid="cage-settings"
-              className="font-mono"
             >
-              {allLocked ? <Lock /> : <LockOpen />}
-              <span data-testid="cage-status">
-                cage {locked}/{CAGE_FLAG_NAMES.length}
-              </span>
-              <Settings2 className="opacity-60" />
+              {allLocked ? <ShieldCheck /> : <ShieldOff />}
+              {/* Count only when something is off: "all on" needs no number. */}
+              <span data-testid="cage-status">{allLocked ? "Cage" : `Cage ${locked}/${CAGE_FLAG_NAMES.length}`}</span>
             </Button>
           </SheetTrigger>
           <SheetContent className="w-[420px] sm:max-w-[420px]">
