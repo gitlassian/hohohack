@@ -227,7 +227,7 @@ function TopBar({
           aria-pressed={agentOpen}
           data-testid="agent-toggle"
         >
-          <Bot /> Agent
+          {agentOpen ? <X /> : <Bot />} Agent
         </Button>
       </div>
     </header>
