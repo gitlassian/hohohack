@@ -126,7 +126,7 @@ function TopBar({
   const allLocked = !data || locked === CAGE_FLAG_NAMES.length;
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4">
-      <span className="font-mono text-sm font-semibold tracking-tight">SafeShip</span>
+      <span className="text-lg font-bold tracking-tight">SafeShip</span>
       <span className="text-muted-foreground">/</span>
       <Select value={data?.teamId} onValueChange={(v) => onTeam(v as TeamId)} disabled={!data}>
         <SelectTrigger size="sm" className="w-36" data-testid="team-switcher" aria-label="team">
@@ -140,7 +140,6 @@ function TopBar({
           ))}
         </SelectContent>
       </Select>
-      <span className="text-sm text-muted-foreground">simulated cluster</span>
       <div className="ml-auto flex items-center gap-2">
         <Sheet>
           <SheetTrigger asChild>
