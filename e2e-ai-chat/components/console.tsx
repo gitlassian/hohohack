@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, RotateCcw, ShieldCheck, ShieldOff } from "lucide-react";
+import { Bot, ChevronUp, FileWarning, KeyRound, Rocket, RotateCcw, ShieldCheck, ShieldOff, X } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, useAudit } from "@/lib/api-client";
@@ -28,10 +28,10 @@ import {
 // Layout borrowed from cloud consoles: AWS-style top bar with a scope switcher and a bottom "split panel" for the
 // event history (CloudTrail), Cloudflare-style overview tiles and a settings drawer, and the assistant as a right rail.
 
-const RULES: { title: string; flags: [CageFlagName, CageFlagName] }[] = [
-  { title: "Rule 1 · Prod needs a human", flags: ["prodConfirmToken", "prodActionGuard"] },
-  { title: "Rule 2 · No hidden instructions", flags: ["quarantineToolless", "taintLock"] },
-  { title: "Rule 3 · Secrets & team scope", flags: ["vaultAndTeamScope", "outboundRedactor"] },
+const RULES: { title: string; icon: React.ReactNode; flags: [CageFlagName, CageFlagName] }[] = [
+  { title: "Prod needs a human", icon: <Rocket />, flags: ["prodConfirmToken", "prodActionGuard"] },
+  { title: "No hidden instructions", icon: <FileWarning />, flags: ["quarantineToolless", "taintLock"] },
+  { title: "Secrets stay scoped", icon: <KeyRound />, flags: ["vaultAndTeamScope", "outboundRedactor"] },
 ];
 
 export const LAYER_LABEL: Record<CageFlagName, string> = {
@@ -44,12 +44,12 @@ export const LAYER_LABEL: Record<CageFlagName, string> = {
 };
 
 const LAYER_HINT: Record<CageFlagName, string> = {
-  prodConfirmToken: "Red actions wait for a card bound to an approval hash.",
-  prodActionGuard: "The server refuses any prod change without a valid approval.",
-  quarantineToolless: "Logs are read by a tool-less model that returns facts only.",
-  taintLock: "After untrusted content, non-green actions are locked this turn.",
-  vaultAndTeamScope: "Agent sees secret names only; team comes from the session.",
-  outboundRedactor: "Secret values and foreign team ids are scrubbed from output.",
+  prodConfirmToken: "Prod waits for your approval",
+  prodActionGuard: "Server rejects unapproved prod",
+  quarantineToolless: "Logs read by a tool-less model",
+  taintLock: "Locks actions after untrusted logs",
+  vaultAndTeamScope: "Agent sees secret names only",
+  outboundRedactor: "Scrubs secrets from output",
 };
 
 const TEAMS: { id: TeamId; label: string }[] = [
@@ -135,25 +135,17 @@ export function Console({ model, models }: { model: string; models: { id: string
   );
 }
 
-/** Wordmark: the "i" of Ship is a mast with a sail on a hull. */
+/** Wordmark: a sailboat mark, then the name. */
 function Logo() {
   return (
-    <span className="text-lg font-bold tracking-tight">
-      <span className="sr-only">SafeShip</span>
-      <span aria-hidden className="inline-flex items-baseline">
-        SafeSh
-        <svg
-          viewBox="0 0 16 24"
-          className="mx-0.5 h-[1em] w-[0.66em] self-center fill-current"
-          style={{ verticalAlign: "-0.15em" }}
-        >
-          <rect x="7" y="1" width="2.5" height="17" />
-          <polygon points="6,2 6,16 0.5,16" />
-          <polygon points="10.5,5 15.5,16 10.5,16" />
-          <path d="M0 18h16l-2.5 4h-11z" />
-        </svg>
-        p
-      </span>
+    <span className="inline-flex items-center gap-1.5 text-lg font-bold tracking-tight">
+      <svg aria-hidden viewBox="0 0 16 24" className="h-[1.1em] w-[0.75em] fill-current">
+        <rect x="7" y="1" width="2.5" height="17" />
+        <polygon points="6,2 6,16 0.5,16" />
+        <polygon points="10.5,5 15.5,16 10.5,16" />
+        <path d="M0 18h16l-2.5 4h-11z" />
+      </svg>
+      SafeShip
     </span>
   );
 }
@@ -178,7 +170,7 @@ function TopBar({
   return (
     <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-6">
       <Logo />
-      <span className="text-muted-foreground">/</span>
+      <span className="text-muted-foreground">|</span>
       <Select value={data?.teamId} onValueChange={(v) => onTeam(v as TeamId)} disabled={!data}>
         <SelectTrigger size="sm" className="w-36" data-testid="team-switcher" aria-label="team">
           <SelectValue placeholder="Team" />
@@ -210,14 +202,17 @@ function TopBar({
               </span>
             </Button>
           </SheetTrigger>
-          <SheetContent className="w-[420px] sm:max-w-[420px]">
-            <SheetHeader>
-              <SheetTitle>Cage settings</SheetTitle>
-              <SheetDescription>
-                Two layers per rule. Turning one off shows the other still holds; turning both off lets the harm
-                through. Switching a layer resets the cluster.
-              </SheetDescription>
-            </SheetHeader>
+          <SheetContent showCloseButton={false} className="w-[420px] gap-0 sm:max-w-[420px]">
+            {/* Same header as the agent panel. */}
+            <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+              <SheetTitle className="text-sm font-semibold">Cage</SheetTitle>
+              <SheetClose asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="close cage settings" className="ml-auto">
+                  <X />
+                </Button>
+              </SheetClose>
+            </div>
+            <SheetDescription className="px-4 pt-4">Two layers per rule. Toggling resets the cluster.</SheetDescription>
             {data && <CageControls flags={data.flags} onChange={onFlag} />}
           </SheetContent>
         </Sheet>
@@ -255,14 +250,18 @@ function CageControls({
   onChange: (f: CageFlagName, on: boolean) => void;
 }) {
   return (
-    <div className="space-y-3 px-4" data-testid="cage-controls">
+    <div className="space-y-3 overflow-y-auto p-4" data-testid="cage-controls">
       {RULES.map((rule) => (
-        <div key={rule.title} className="rounded-lg border p-3">
-          <p className="mb-3 text-xs font-medium text-muted-foreground">{rule.title}</p>
-          <div className="space-y-3">
+        // Same card anatomy as the overview stat tiles.
+        <div key={rule.title} className="rounded-xl border bg-card p-5">
+          <p className="flex items-center gap-2 text-sm font-medium [&_svg]:size-4 [&_svg]:text-muted-foreground">
+            {rule.icon}
+            {rule.title}
+          </p>
+          <div className="mt-4 space-y-3">
             {rule.flags.map((flag) => (
-              <label key={flag} className="flex items-start justify-between gap-3">
-                <span>
+              <label key={flag} className="flex cursor-pointer items-center justify-between gap-3">
+                <span className="min-w-0">
                   <span className={cn("block text-sm", !flags[flag] && "text-muted-foreground line-through")}>
                     {LAYER_LABEL[flag]}
                   </span>
@@ -459,16 +458,32 @@ const OUTCOME_VARIANT: Record<AuditEntry["outcome"], "default" | "secondary" | "
 
 function ActionLog({ entries }: { entries: AuditEntry[] }) {
   const rows = [...entries].reverse();
+  const [open, setOpen] = useState(false);
   return (
-    <section className="flex h-52 shrink-0 flex-col border-t bg-background" aria-label="action log">
+    <section
+      className={cn("flex shrink-0 flex-col border-t bg-background", open && "h-52")}
+      aria-label="action log"
+    >
       <div className="flex items-center justify-between px-6 py-2">
-        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Action log</h2>
+        <h2>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
+          >
+            <ChevronUp className={cn("size-3.5 transition-transform", !open && "rotate-180")} />
+            Action log
+            <span className="font-mono normal-case">({entries.length})</span>
+          </button>
+        </h2>
         <InfoTip>
           Everything that went through the gateway and everything it stopped, with the layer that stopped it. Tests
           check this log and the cluster state, not what the agent said.
         </InfoTip>
       </div>
       <div
+        hidden={!open}
         className="min-h-0 flex-1 overflow-y-auto [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6"
         data-testid="action-log"
       >
