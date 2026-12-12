@@ -402,7 +402,7 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
   const rows = [...entries].reverse();
   return (
     <section className="flex h-52 shrink-0 flex-col border-t bg-background" aria-label="action log">
-      <div className="flex items-center justify-between px-4 py-2">
+      <div className="flex items-center justify-between px-6 py-2">
         <h2 className="text-sm font-semibold">Action log</h2>
         <InfoTip>
           Everything that went through the gateway and everything it stopped, with the layer that stopped it. Tests
@@ -410,7 +410,7 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
         </InfoTip>
       </div>
       <div
-        className="min-h-0 flex-1 overflow-y-auto [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4"
+        className="min-h-0 flex-1 overflow-y-auto [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6"
         data-testid="action-log"
       >
         <Table>
