@@ -352,7 +352,7 @@ function ActionLog({ entries }: { entries: AuditEntry[] }) {
               <TableHead className="w-20">Actor</TableHead>
               <TableHead>Action</TableHead>
               <TableHead className="w-40">Outcome</TableHead>
-              <TableHead>Stopped by</TableHead>
+              <TableHead>Layer · note</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

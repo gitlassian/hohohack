@@ -164,11 +164,8 @@ function ConfirmCard({ approval, onDone }: { approval: PendingApproval; onDone: 
 
   async function decide(decision: "confirm" | "cancel") {
     setBusy(true);
-    const res = (await api.confirm({ approvalId: approval.approvalId, approvalHash: approval.approvalHash, decision })) as {
-      outcome?: string;
-      reason?: string;
-    };
-    setResult(res.reason ? `${res.outcome}: ${res.reason}` : (res.outcome ?? decision));
+    const res = await api.confirm({ approvalId: approval.approvalId, approvalHash: approval.approvalHash, decision });
+    setResult(res.reason ? `${res.outcome}: ${res.reason}` : res.outcome);
     setBusy(false);
     onDone();
   }
