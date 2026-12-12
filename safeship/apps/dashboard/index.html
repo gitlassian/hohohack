@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeShip — Local Semantic Security Gateway</title>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --surface: #131820;
+      --surface-2: #1a212c;
+      --border: #253041;
+      --text: #e6ecf5;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --info: #38bdf8;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    }
+    [data-theme="light"] {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-2: #f0f3f7;
+      --border: #d5dde7;
+      --text: #111827;
+      --muted: #5b6778;
+      --accent: #2563eb;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
+      --info: #0369a1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 4px; font-size: 11px;
+      font-family: var(--mono); font-weight: 600; border: 1px solid var(--border);
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.err { color: var(--err); border-color: var(--err); }
+    .badge.info { color: var(--info); border-color: var(--info); }
+    .controls { display: flex; gap: 8px; align-items: center; }
+    button, select, input, textarea {
+      font-family: inherit; font-size: 12px; color: var(--text);
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 4px; padding: 5px 9px;
+    }
+    button { cursor: pointer; font-weight: 500; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.danger { border-color: var(--err); color: var(--err); }
+    nav {
+      display: flex; gap: 2px; padding: 0 20px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    nav button {
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      border-radius: 0; padding: 9px 12px; color: var(--muted); white-space: nowrap;
+    }
+    nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+    main { max-width: 1260px; margin: 18px auto; padding: 0 20px 40px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 900px) { .grid-4, .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; padding: 14px; margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin-bottom: 8px; font-weight: 600;
+    }
+    .metric-val { font-size: 24px; font-weight: 700; font-family: var(--mono); }
+    .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; }
+    .kv .k { color: var(--muted); }
+    .kv .v { font-family: var(--mono); word-break: break-word; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr.clickable:hover { background: var(--surface-2); cursor: pointer; }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .approval-card {
+      border: 1px solid var(--warn); background: var(--surface-2);
+      border-radius: 6px; padding: 14px; margin-bottom: 12px;
+    }
+    .approval-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .drawer {
+      position: fixed; right: 0; top: 0; bottom: 0; width: 460px; max-width: 95vw;
+      background: var(--surface); border-left: 1px solid var(--border);
+      padding: 18px; overflow-y: auto; z-index: 40; display: none;
+    }
+    .drawer.open { display: block; }
+    pre {
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 10px; border-radius: 4px; overflow-x: auto; font-family: var(--mono); font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>SafeShip</span>
+      <span id="protection-badge" class="badge info">Loading...</span>
+    </div>
+    <div class="controls">
+      <span id="last-refresh" class="muted mono" style="font-size:11px;"></span>
+      <button onclick="refreshAll()">Refresh</button>
+      <button onclick="toggleTheme()">Theme</button>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button class="active" data-tab="overview">1. Overview</button>
+    <button data-tab="sessions">2. Sessions & Task</button>
+    <button data-tab="permissions">3. Permissions</button>
+    <button data-tab="approvals">4. Approvals <span id="tab-apr-count"></span></button>
+    <button data-tab="audit">5. Audit Timeline</button>
+    <button data-tab="resources">6. Resources</button>
+    <button data-tab="model">7. Model & Perf</button>
+    <button data-tab="policy">8. Policy</button>
+    <button data-tab="integrations">9. Integrations</button>
+  </nav>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section id="tab-overview" class="section active">
+      <div class="grid-4">
+        <div class="card"><div class="card-title">Active Permissions</div><div id="m-grants" class="metric-val">0</div></div>
+        <div class="card"><div class="card-title">Pending Approvals</div><div id="m-pending" class="metric-val">0</div></div>
+        <div class="card"><div class="card-title">Blocked Operations</div><div id="m-blocked" class="metric-val">0</div></div>
+        <div class="card"><div class="card-title">Redacted Fields</div><div id="m-redacted" class="metric-val">0</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Active Context</div>
+          <div id="overview-context" class="kv"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Local Classifier & Policy</div>
+          <div id="overview-classifier" class="kv"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Recent Activity (Click any row to inspect)</div>
+        <table>
+          <thead><tr><th>Time</th><th>Decision</th><th>Operation</th><th>Resource</th><th>Relevance</th><th>Latency</th></tr></thead>
+          <tbody id="overview-activity"></tbody>
+        </table>
+        <div id="obs-scope" class="muted" style="margin-top:8px; font-size:11px;"></div>
+      </div>
+    </section>
+
+    <!-- SESSIONS & CURRENT TASK -->
+    <section id="tab-sessions" class="section">
+      <div class="card">
+        <div class="card-title">Register Verified User Task (Trusted Channel)</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="task-session-select"></select>
+          <input id="task-input" type="text" style="flex:1; min-width:280px;" placeholder="e.g. Find out why payment requests are failing without reading production configuration" />
+          <button class="primary" onclick="registerTask()">Set Trusted Task</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Active & Historical Sessions</div>
+        <table>
+          <thead><tr><th>Session ID</th><th>Project</th><th>Agent</th><th>Backend</th><th>Status</th><th>Active Task / Intent</th></tr></thead>
+          <tbody id="sessions-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PERMISSIONS -->
+    <section id="tab-permissions" class="section">
+      <div class="card">
+        <div class="card-title">Active Scoped Permission Grants</div>
+        <table>
+          <thead><tr><th>Grant ID</th><th>Scope</th><th>Project</th><th>Resource</th><th>Operations</th><th>Disclosure</th><th>Uses</th><th>Expires</th><th>Action</th></tr></thead>
+          <tbody id="grants-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- APPROVALS -->
+    <section id="tab-approvals" class="section">
+      <div class="card">
+        <div class="card-title">Pending Restricted Access Requests</div>
+        <div id="approvals-list"></div>
+      </div>
+    </section>
+
+    <!-- AUDIT -->
+    <section id="tab-audit" class="section">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+          <div class="card-title" style="margin:0;">Structured Audit Timeline (No Raw Secrets)</div>
+          <div style="display:flex; gap:6px;">
+            <select id="audit-filter-decision" onchange="refreshAudit()">
+              <option value="">All decisions</option>
+              <option value="ALLOW">ALLOW</option>
+              <option value="ALLOW_REDACTED">ALLOW_REDACTED</option>
+              <option value="ALLOW_AGGREGATED">ALLOW_AGGREGATED</option>
+              <option value="ALLOW_METADATA_ONLY">ALLOW_METADATA_ONLY</option>
+              <option value="ALLOW_LOCAL_ONLY">ALLOW_LOCAL_ONLY</option>
+              <option value="REQUIRES_APPROVAL">REQUIRES_APPROVAL</option>
+              <option value="DENY">DENY</option>
+            </select>
+            <input id="audit-filter-resource" placeholder="Filter resource..." oninput="refreshAudit()" />
+            <button onclick="exportJsonl()">Export JSONL</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Timestamp</th><th>Session</th><th>Decision</th><th>Reason</th><th>Tool / Op</th><th>Resource</th><th>Redacted</th><th>Total ms</th></tr></thead>
+          <tbody id="audit-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RESOURCES -->
+    <section id="tab-resources" class="section">
+      <div class="card">
+        <div class="card-title">Registered Project Resources & Sensitivity Labels</div>
+        <table>
+          <thead><tr><th>Resource ID</th><th>Class</th><th>Project</th><th>Sensitivity</th><th>Categories</th><th>Scope</th></tr></thead>
+          <tbody id="resources-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODEL PERFORMANCE -->
+    <section id="tab-model" class="section">
+      <div class="card">
+        <div class="card-title">Observed Local Classifier & Gateway Metrics</div>
+        <div id="model-perf-kv" class="kv"></div>
+      </div>
+    </section>
+
+    <!-- POLICY -->
+    <section id="tab-policy" class="section">
+      <div class="card">
+        <div class="card-title">Active Deterministic Policy</div>
+        <div id="policy-meta" class="kv" style="margin-bottom:12px;"></div>
+        <pre id="policy-json"></pre>
+      </div>
+    </section>
+
+    <!-- INTEGRATIONS -->
+    <section id="tab-integrations" class="section">
+      <div class="card">
+        <div class="card-title">Real Environment Integration Status</div>
+        <pre id="integrations-json"></pre>
+      </div>
+    </section>
+  </main>
+
+  <aside id="event-drawer" class="drawer">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <strong>Audit Event Inspector</strong>
+      <button onclick="closeDrawer()">Close</button>
+    </div>
+    <div id="drawer-content"></div>
+  </aside>
+
+  <script>
+    const HUMAN_TOKEN = "__SAFESHIP_HUMAN_TOKEN__";
+    const HEADERS = { "X-SafeShip-Human-Token": HUMAN_TOKEN, "Content-Type": "application/json" };
+    let auditCache = [];
+
+    document.querySelectorAll("#tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    }
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function decisionBadge(dec) {
+      const cls = dec === "DENY" ? "err" : (dec === "REQUIRES_APPROVAL" ? "warn" : (dec.startsWith("ALLOW") ? "ok" : "info"));
+      return `<span class="badge ${cls}">${esc(dec)}</span>`;
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, { ...opts, headers: { ...HEADERS, ...(opts.headers || {}) } });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    async function refreshAll() {
+      try {
+        const [health, sessData, grantsData, aprData, resData, polData] = await Promise.all([
+          api("/api/v1/health"),
+          api("/api/v1/sessions"),
+          api("/api/v1/grants?active_only=true"),
+          api("/api/v1/approvals?status=PENDING"),
+          api("/api/v1/resources"),
+          api("/api/v1/policy"),
+        ]);
+
+        const badge = document.getElementById("protection-badge");
+        badge.textContent = health.protection_status;
+        badge.className = "badge " + (health.classifier.ready ? "ok" : "warn");
+
+        document.getElementById("m-grants").textContent = health.counts.active_permissions;
+        document.getElementById("m-pending").textContent = health.counts.pending_approvals;
+        document.getElementById("m-blocked").textContent = health.counts.blocked_operations;
+        document.getElementById("m-redacted").textContent = health.counts.redacted_fields;
+        document.getElementById("tab-apr-count").textContent = health.counts.pending_approvals ? `(${health.counts.pending_approvals})` : "";
+        document.getElementById("obs-scope").textContent = "Observation scope: " + health.observation_scope;
+
+        const activeSess = (sessData.sessions || [])[0];
+        document.getElementById("overview-context").innerHTML = `
+          <div class="k">Agent</div><div class="v">${esc(activeSess ? activeSess.session.agent : "No active session")}</div>
+          <div class="k">Environment</div><div class="v">${esc(health.integrations.vm.active_backend)}</div>
+          <div class="k">Project</div><div class="v">${esc(activeSess ? activeSess.session.project : "-")}</div>
+          <div class="k">Current Task</div><div class="v">${esc(activeSess && activeSess.active_task ? activeSess.active_task.original_request : "-")}</div>
+        `;
+        document.getElementById("overview-classifier").innerHTML = `
+          <div class="k">Local Classifier</div><div class="v">${esc(health.classifier.model_id)} (${health.classifier.ready ? "Ready" : "Unavailable"})</div>
+          <div class="k">Model Revision</div><div class="v">${esc(health.classifier.model_version)}</div>
+          <div class="k">Policy Engine</div><div class="v">${esc(health.policy.name)} · ${esc(health.policy.hash)}</div>
+          <div class="k">Avg Classifier ms</div><div class="v">${esc(health.metrics.avg_classifier_latency_ms)} ms</div>
+        `;
+
+        // Sessions table & selector
+        const sel = document.getElementById("task-session-select");
+        const prevSel = sel.value;
+        sel.innerHTML = (sessData.sessions || []).map(x => `<option value="${esc(x.session.session_id)}">${esc(x.session.project)} (${esc(x.session.session_id)})</option>`).join("");
+        if (prevSel) sel.value = prevSel;
+
+        document.getElementById("sessions-table").innerHTML = (sessData.sessions || []).map(x => `
+          <tr>
+            <td class="mono">${esc(x.session.session_id)}</td>
+            <td>${esc(x.session.project)}</td>
+            <td>${esc(x.session.agent)}</td>
+            <td class="mono">${esc(x.session.vm_backend)}</td>
+            <td>${esc(x.session.status)}</td>
+            <td>${esc(x.active_task ? `[${x.active_task.intent}] ${x.active_task.original_request}` : "-")}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6" class="muted">No sessions recorded.</td></tr>`;
+
+        // Grants
+        document.getElementById("grants-table").innerHTML = (grantsData.grants || []).map(g => `
+          <tr>
+            <td class="mono">${esc(g.grant_id)}</td>
+            <td class="mono">${esc(g.scope)}</td>
+            <td>${esc(g.project)}</td>
+            <td class="mono">${esc(g.resource_id || g.resource_class)}</td>
+            <td class="mono">${esc(g.operations.join(", "))}</td>
+            <td class="mono">${esc(g.allowed_disclosure)}</td>
+            <td class="mono">${g.uses_consumed}${g.max_uses ? "/" + g.max_uses : ""}</td>
+            <td class="mono">${esc((g.expires_at || "").slice(11, 19))}</td>
+            <td><button class="danger" onclick="revokeGrant('${esc(g.grant_id)}')">Revoke</button></td>
+          </tr>
+        `).join("") || `<tr><td colspan="9" class="muted">No active temporary grants.</td></tr>`;
+
+        // Approvals
+        document.getElementById("approvals-list").innerHTML = (aprData.approvals || []).map(a => `
+          <div class="approval-card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+              <strong>RESTRICTED DATA ACCESS · <span class="mono">${esc(a.approval_id)}</span></strong>
+              <span class="badge warn">${esc(a.sensitivity)}</span>
+            </div>
+            <div class="kv">
+              <div class="k">Agent</div><div class="v">${esc(a.agent)}</div>
+              <div class="k">Project</div><div class="v">${esc(a.project)}</div>
+              <div class="k">Current task</div><div class="v">${esc(a.task_summary)}</div>
+              <div class="k">Requested action</div><div class="v">${esc(a.tool_name)} (${esc(a.operation)})</div>
+              <div class="k">Resource</div><div class="v">${esc(a.resource)} [${esc(a.resource_class)}]</div>
+              <div class="k">Relevance</div><div class="v">${esc(a.intent_relevance)}</div>
+              <div class="k">Why requested</div><div class="v">${esc(a.purpose)}</div>
+              <div class="k">May be disclosed</div><div class="v">${esc(a.what_may_be_disclosed)}</div>
+              <div class="k">Remains protected</div><div class="v">${esc(a.what_remains_protected)}</div>
+            </div>
+            <div class="approval-actions">
+              ${a.options.map(opt => `<button class="${opt === "DENY" ? "danger" : "primary"}" onclick="decideApproval('${esc(a.approval_id)}','${esc(opt)}')">${esc(opt)}</button>`).join("")}
+            </div>
+          </div>
+        `).join("") || `<div class="muted">No pending approvals.</div>`;
+
+        // Resources
+        document.getElementById("resources-table").innerHTML = (resData.resources || []).map(r => `
+          <tr>
+            <td class="mono">${esc(r.resource_id)}</td>
+            <td class="mono">${esc(r.resource_class)}</td>
+            <td>${esc(r.project)}</td>
+            <td><span class="badge ${r.sensitivity === "SECRET" || r.sensitivity === "RESTRICTED" ? "err" : "info"}">${esc(r.sensitivity)}</span></td>
+            <td class="mono">${esc((r.categories || []).join(", "))}</td>
+            <td>${esc(r.scope)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6" class="muted">No resources loaded yet.</td></tr>`;
+
+        // Model Perf
+        document.getElementById("model-perf-kv").innerHTML = `
+          <div class="k">Model ID</div><div class="v">${esc(health.classifier.model_id)}</div>
+          <div class="k">Model Revision</div><div class="v">${esc(health.classifier.model_version)}</div>
+          <div class="k">Status</div><div class="v">${health.classifier.ready ? "Ready (Local Offline)" : "Unavailable (Fail-Closed Active)"}</div>
+          <div class="k">Total Mediated Events</div><div class="v">${esc(health.metrics.total_events)}</div>
+          <div class="k">Cache Hits</div><div class="v">${esc(health.metrics.cache_hits)}</div>
+          <div class="k">Avg Classifier Latency</div><div class="v">${esc(health.metrics.avg_classifier_latency_ms)} ms</div>
+          <div class="k">Avg Total Gateway Latency</div><div class="v">${esc(health.metrics.avg_total_latency_ms)} ms</div>
+        `;
+
+        // Policy
+        document.getElementById("policy-meta").innerHTML = `
+          <div class="k">Policy Name</div><div class="v">${esc(polData.name)} (v${esc(polData.version)})</div>
+          <div class="k">SHA-256 Hash</div><div class="v">${esc(polData.policy_hash)}</div>
+          <div class="k">Source File</div><div class="v">${esc(polData.source_path)}</div>
+        `;
+        document.getElementById("policy-json").textContent = JSON.stringify(polData, null, 2);
+        document.getElementById("integrations-json").textContent = JSON.stringify(health.integrations, null, 2);
+
+        await refreshAudit();
+        document.getElementById("last-refresh").textContent = "Updated " + new Date().toLocaleTimeString();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function refreshAudit() {
+      const dec = document.getElementById("audit-filter-decision").value;
+      const res = document.getElementById("audit-filter-resource").value;
+      const qs = new URLSearchParams({ limit: "100" });
+      if (dec) qs.set("decision", dec);
+      if (res) qs.set("resource", res);
+      const data = await api("/api/v1/audit?" + qs.toString());
+      auditCache = data.events || [];
+
+      document.getElementById("overview-activity").innerHTML = auditCache.slice(0, 12).map((e, i) => `
+        <tr class="clickable" onclick="inspectEvent(${i})">
+          <td class="mono">${esc(e.timestamp.slice(11, 19))}</td>
+          <td>${decisionBadge(e.decision)}</td>
+          <td class="mono">${esc(e.tool_name || e.event_type)} (${esc(e.operation || "-")})</td>
+          <td class="mono">${esc(e.resource_id || "-")}</td>
+          <td class="mono">${esc(e.intent_relevance)}</td>
+          <td class="mono">${esc(e.total_latency_ms)} ms</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" class="muted">No activity yet.</td></tr>`;
+
+      document.getElementById("audit-table").innerHTML = auditCache.map((e, i) => `
+        <tr class="clickable" onclick="inspectEvent(${i})">
+          <td class="mono">${esc(e.timestamp.slice(0, 19).replace("T", " "))}</td>
+          <td class="mono">${esc(e.session_id)}</td>
+          <td>${decisionBadge(e.decision)}</td>
+          <td class="mono">${esc(e.reason_code)}</td>
+          <td class="mono">${esc(e.tool_name || e.event_type)} / ${esc(e.operation || "-")}</td>
+          <td class="mono">${esc(e.resource_id || "-")}</td>
+          <td class="mono">${esc(e.redacted_fields)}</td>
+          <td class="mono">${esc(e.total_latency_ms)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="8" class="muted">No audit events match filter.</td></tr>`;
+    }
+
+    function inspectEvent(idx) {
+      const e = auditCache[idx];
+      if (!e) return;
+      document.getElementById("drawer-content").innerHTML = `
+        <div class="kv" style="margin-bottom:12px;">
+          <div class="k">Event ID</div><div class="v">${esc(e.event_id)}</div>
+          <div class="k">Decision</div><div class="v">${decisionBadge(e.decision)}</div>
+          <div class="k">Reason Code</div><div class="v">${esc(e.reason_code)}</div>
+          <div class="k">Operation</div><div class="v">${esc(e.tool_name)} · ${esc(e.operation)}</div>
+          <div class="k">Resource</div><div class="v">${esc(e.resource_id)} (${esc(e.resource_class)})</div>
+          <div class="k">Sensitivity</div><div class="v">${esc(e.sensitivity)}</div>
+          <div class="k">Relevance</div><div class="v">${esc(e.intent_relevance)}</div>
+          <div class="k">Matched Rule</div><div class="v">${esc(e.matched_rule_id || "-")}</div>
+          <div class="k">Policy Hash</div><div class="v">${esc(e.policy_version)}</div>
+          <div class="k">Classifier</div><div class="v">${esc(e.classifier_model)} (${esc(e.classifier_latency_ms)} ms)</div>
+          <div class="k">Output Filtering</div><div class="v">${esc(e.disclosure_applied)} (redacted: ${esc(e.redacted_fields)})</div>
+          <div class="k">Total Latency</div><div class="v">${esc(e.total_latency_ms)} ms (cache: ${e.cache_hit})</div>
+        </div>
+        <div class="card-title">Sanitized Event Details</div>
+        <pre>${esc(JSON.stringify(e.details, null, 2))}</pre>
+      `;
+      document.getElementById("event-drawer").classList.add("open");
+    }
+
+    function closeDrawer() { document.getElementById("event-drawer").classList.remove("open"); }
+
+    async function decideApproval(id, option) {
+      await api(`/api/v1/approvals/${encodeURIComponent(id)}/decide`, {
+        method: "POST", body: JSON.stringify({ option })
+      });
+      await refreshAll();
+    }
+
+    async function revokeGrant(id) {
+      await api(`/api/v1/grants/${encodeURIComponent(id)}/revoke`, {
+        method: "POST", body: JSON.stringify({ reason: "Revoked via SafeShip Dashboard" })
+      });
+      await refreshAll();
+    }
+
+    async function registerTask() {
+      const sid = document.getElementById("task-session-select").value;
+      const msg = document.getElementById("task-input").value.trim();
+      if (!sid || !msg) return;
+      await api(`/api/v1/sessions/${encodeURIComponent(sid)}/task`, {
+        method: "POST", body: JSON.stringify({ user_message: msg })
+      });
+      document.getElementById("task-input").value = "";
+      await refreshAll();
+    }
+
+    async function exportJsonl() {
+      const res = await fetch("/api/v1/audit/export.jsonl", { headers: HEADERS });
+      const blob = new Blob([await res.text()], { type: "application/x-ndjson" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "safeship-audit.jsonl"; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

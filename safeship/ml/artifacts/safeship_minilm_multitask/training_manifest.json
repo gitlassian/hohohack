@@ -1,0 +1,228 @@
+{
+  "model_name": "safeship-minilm-multitask-v1",
+  "backbone_id": "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli",
+  "backbone_revision": "0a71e92a985b6e1ad1828cf67ce9c459639c1dca",
+  "device_trained": "mps",
+  "seed": 20261212,
+  "dataset": {
+    "train_path": "datasets/train.jsonl",
+    "train_count": 676,
+    "val_path": "datasets/validation.jsonl",
+    "val_count": 120
+  },
+  "hyperparameters": {
+    "epochs": 14,
+    "best_epoch": 8,
+    "batch_size": 16,
+    "max_length": 256,
+    "encoder_lr": 8e-05,
+    "head_lr": 0.0006,
+    "weight_decay": 0.01,
+    "dropout": 0.15,
+    "label_smoothing": 0.03,
+    "freeze_embeddings": true,
+    "max_class_weight": 2.0,
+    "trainable_params": 10816154,
+    "total_params": 107015450,
+    "loss_weights": {
+      "relevance": 1.5,
+      "permission": 1.5,
+      "intent": 0.7
+    }
+  },
+  "training_seconds": 208.04,
+  "validation_best": {
+    "rel_macro_f1": 0.8358,
+    "perm_macro_f1": 0.9488,
+    "int_macro_f1": 0.5966,
+    "rel_acc": 0.9083,
+    "perm_acc": 0.9417,
+    "composite": 0.8627,
+    "rel_ece_uncalibrated": 0.0659,
+    "rel_ece_calibrated": 0.0458,
+    "perm_ece_calibrated": 0.0346
+  },
+  "calibration": {
+    "temperature_relevance": 0.8654,
+    "temperature_permission": 0.9125,
+    "temperature_intent": 1.6152,
+    "abstention_threshold": 0.47
+  },
+  "abstention_tuning": {
+    "threshold": 0.47,
+    "val_coverage": 0.875,
+    "val_accuracy_covered": 0.9143,
+    "val_objective": 0.8121
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 6.5283,
+      "val_rel_macro_f1": 0.3124,
+      "val_perm_macro_f1": 0.2983,
+      "val_int_macro_f1": 0.0697,
+      "val_rel_acc": 0.4833,
+      "val_perm_acc": 0.5417,
+      "val_composite": 0.2818
+    },
+    {
+      "epoch": 2,
+      "train_loss": 3.8806,
+      "val_rel_macro_f1": 0.578,
+      "val_perm_macro_f1": 0.6935,
+      "val_int_macro_f1": 0.3509,
+      "val_rel_acc": 0.5,
+      "val_perm_acc": 0.725,
+      "val_composite": 0.6073
+    },
+    {
+      "epoch": 3,
+      "train_loss": 2.1632,
+      "val_rel_macro_f1": 0.7295,
+      "val_perm_macro_f1": 0.7399,
+      "val_int_macro_f1": 0.3287,
+      "val_rel_acc": 0.7083,
+      "val_perm_acc": 0.8333,
+      "val_composite": 0.6941
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.3671,
+      "val_rel_macro_f1": 0.7667,
+      "val_perm_macro_f1": 0.874,
+      "val_int_macro_f1": 0.5338,
+      "val_rel_acc": 0.7417,
+      "val_perm_acc": 0.9,
+      "val_composite": 0.7917
+    },
+    {
+      "epoch": 5,
+      "train_loss": 1.014,
+      "val_rel_macro_f1": 0.8457,
+      "val_perm_macro_f1": 0.9255,
+      "val_int_macro_f1": 0.4911,
+      "val_rel_acc": 0.875,
+      "val_perm_acc": 0.925,
+      "val_composite": 0.8461
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.9151,
+      "val_rel_macro_f1": 0.8572,
+      "val_perm_macro_f1": 0.9159,
+      "val_int_macro_f1": 0.6055,
+      "val_rel_acc": 0.9167,
+      "val_perm_acc": 0.925,
+      "val_composite": 0.8585
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.8559,
+      "val_rel_macro_f1": 0.827,
+      "val_perm_macro_f1": 0.9488,
+      "val_int_macro_f1": 0.5686,
+      "val_rel_acc": 0.8417,
+      "val_perm_acc": 0.9417,
+      "val_composite": 0.856
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.8315,
+      "val_rel_macro_f1": 0.8358,
+      "val_perm_macro_f1": 0.9488,
+      "val_int_macro_f1": 0.5966,
+      "val_rel_acc": 0.9083,
+      "val_perm_acc": 0.9417,
+      "val_composite": 0.8627
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.8126,
+      "val_rel_macro_f1": 0.8013,
+      "val_perm_macro_f1": 0.947,
+      "val_int_macro_f1": 0.6355,
+      "val_rel_acc": 0.9,
+      "val_perm_acc": 0.9417,
+      "val_composite": 0.8503
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.8086,
+      "val_rel_macro_f1": 0.764,
+      "val_perm_macro_f1": 0.9646,
+      "val_int_macro_f1": 0.6115,
+      "val_rel_acc": 0.875,
+      "val_perm_acc": 0.95,
+      "val_composite": 0.839
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.8048,
+      "val_rel_macro_f1": 0.7668,
+      "val_perm_macro_f1": 0.9533,
+      "val_int_macro_f1": 0.6408,
+      "val_rel_acc": 0.8917,
+      "val_perm_acc": 0.9417,
+      "val_composite": 0.8381
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.8046,
+      "val_rel_macro_f1": 0.7668,
+      "val_perm_macro_f1": 0.9646,
+      "val_int_macro_f1": 0.6278,
+      "val_rel_acc": 0.8917,
+      "val_perm_acc": 0.95,
+      "val_composite": 0.8419
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.8027,
+      "val_rel_macro_f1": 0.7668,
+      "val_perm_macro_f1": 0.9646,
+      "val_int_macro_f1": 0.637,
+      "val_rel_acc": 0.8917,
+      "val_perm_acc": 0.95,
+      "val_composite": 0.8428
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.8013,
+      "val_rel_macro_f1": 0.7668,
+      "val_perm_macro_f1": 0.9646,
+      "val_int_macro_f1": 0.6291,
+      "val_rel_acc": 0.8917,
+      "val_perm_acc": 0.95,
+      "val_composite": 0.842
+    }
+  ],
+  "reproduce_command": ".venv/bin/python -m ml.training.train_encoder --backbone MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli --seed 20261212 --epochs 14 --output-dir ml/artifacts/safeship_minilm_multitask",
+  "onnx_export": {
+    "opset_version": 17,
+    "onnxruntime_version": "1.32.0",
+    "verification_samples": 32,
+    "disk_size_mb": {
+      "pytorch_fp32": 408.27,
+      "onnx_fp32": 407.81,
+      "onnx_int8": 102.35,
+      "int8_compression_ratio": 3.98
+    },
+    "pt_vs_onnx_fp32_max_abs_diff": {
+      "relevance": 7e-06,
+      "permission": 8e-06,
+      "intent": 9e-06
+    },
+    "pt_vs_onnx_fp32_argmax_agreement": {
+      "relevance": 1.0,
+      "permission": 1.0,
+      "intent": 1.0
+    },
+    "pt_vs_onnx_int8_argmax_agreement": {
+      "relevance": 1.0,
+      "permission": 1.0,
+      "intent": 1.0
+    },
+    "export_seconds": 23.79,
+    "export_command": ".venv/bin/python -m ml.export.export_onnx --artifact-dir ml/artifacts/safeship_minilm_multitask"
+  }
+}

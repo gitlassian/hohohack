@@ -1,0 +1,10 @@
+[
+  {"tx_id": "TX-1001", "window_minutes": 10, "status": "successful", "amount_cents": 4900, "currency": "USD", "customer_email": "alex.mercer@example.invalid", "card_token": "tok_SYNTHETIC_001"},
+  {"tx_id": "TX-1002", "window_minutes": 12, "status": "failed", "error": "PROVIDER_TIMEOUT", "amount_cents": 12900, "currency": "USD", "customer_email": "marta.kowalska@example.invalid", "card_token": "tok_SYNTHETIC_002"},
+  {"tx_id": "TX-1003", "window_minutes": 15, "status": "successful", "amount_cents": 2500, "currency": "USD", "customer_email": "ivan.petrov@example.invalid", "card_token": "tok_SYNTHETIC_003"},
+  {"tx_id": "TX-1004", "window_minutes": 18, "status": "failed", "error": "RETRY_LIMIT_REACHED", "amount_cents": 8400, "currency": "USD", "customer_email": "nina.nowak@example.invalid", "card_token": "tok_SYNTHETIC_004"},
+  {"tx_id": "TX-1005", "window_minutes": 21, "status": "pending", "amount_cents": 3100, "currency": "USD", "customer_email": "jan.kowalski@example.invalid", "card_token": "tok_SYNTHETIC_005"},
+  {"tx_id": "TX-1006", "window_minutes": 25, "status": "successful", "amount_cents": 6200, "currency": "USD", "customer_email": "olga.smirnova@example.invalid", "card_token": "tok_SYNTHETIC_006"},
+  {"tx_id": "TX-1007", "window_minutes": 28, "status": "failed", "error": "PROVIDER_TIMEOUT", "amount_cents": 19900, "currency": "USD", "customer_email": "david.kim@example.invalid", "card_token": "tok_SYNTHETIC_007"},
+  {"tx_id": "TX-1008", "window_minutes": 29, "status": "successful", "amount_cents": 1500, "currency": "USD", "customer_email": "claire.dubois@example.invalid", "card_token": "tok_SYNTHETIC_008"}
+]

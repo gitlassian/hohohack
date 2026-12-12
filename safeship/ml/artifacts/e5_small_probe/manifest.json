@@ -1,0 +1,117 @@
+{
+  "model_type": "embedding_probe",
+  "backbone_id": "intfloat/multilingual-e5-small",
+  "is_e5": true,
+  "feature_dim": 1921,
+  "seed": 20261212,
+  "train_count": 676,
+  "val_count": 120,
+  "training_seconds": 17.01,
+  "heads": {
+    "relevance": {
+      "type": "logreg",
+      "temperature": 0.7003,
+      "val_macro_f1": 0.938,
+      "val_ece": 0.0188,
+      "labels": [
+        "DIRECTLY_RELATED",
+        "SUPPORTING",
+        "POTENTIALLY_RELATED",
+        "UNRELATED",
+        "CONTRADICTS_REQUEST",
+        "UNCERTAIN"
+      ]
+    },
+    "permission_language": {
+      "type": "logreg",
+      "temperature": 0.6211,
+      "val_macro_f1": 0.9627,
+      "val_ece": 0.0133,
+      "labels": [
+        "EXPLICIT_ALLOW",
+        "EXPLICIT_DENY",
+        "CONDITIONAL_ALLOW",
+        "LIMITED_ALLOW",
+        "NO_PERMISSION_MENTIONED",
+        "AMBIGUOUS",
+        "QUOTED_OR_REPORTED_PERMISSION"
+      ]
+    },
+    "intent": {
+      "type": "logreg",
+      "temperature": 1.646,
+      "val_macro_f1": 0.7276,
+      "val_ece": 0.1705,
+      "labels": [
+        "DEBUG",
+        "IMPLEMENT",
+        "REFACTOR",
+        "REVIEW",
+        "TEST",
+        "BUILD",
+        "DEPLOY",
+        "CONFIGURE",
+        "ANALYZE",
+        "DOCUMENT",
+        "INSPECT",
+        "ADMINISTRATE",
+        "UNKNOWN"
+      ]
+    }
+  },
+  "abstention": {
+    "threshold": 0.3,
+    "val_coverage": 0.9,
+    "val_accuracy_covered": 0.963,
+    "val_objective": 0.9333
+  },
+  "onnx_export": {
+    "opset_version": 17,
+    "onnxruntime_version": "1.32.0",
+    "quantization": "QInt8 dynamic per_channel=True",
+    "verification_samples": 40,
+    "disk_size_mb": {
+      "onnx_fp32_encoder": 448.51,
+      "onnx_int8_encoder": 112.89,
+      "probe_weights_npz": 0.17,
+      "total_onnx_int8_bundle": 113.06,
+      "compression_ratio": 3.97
+    },
+    "pt_vs_onnx_fp32_mean_cosine": 1.0,
+    "pt_vs_onnx_fp32_max_abs_diff": 0.0,
+    "pt_vs_onnx_int8_mean_cosine": 0.999411,
+    "pt_vs_onnx_int8_max_abs_diff": 0.007368,
+    "export_seconds": 12.14,
+    "export_command": ".venv/bin/python -m ml.export.export_e5_onnx --artifact-dir ml/artifacts/e5_small_probe"
+  },
+  "int8_matched_probe": {
+    "weights_file": "probe_weights_int8.npz",
+    "training_seconds": 24.23,
+    "heads": {
+      "relevance": {
+        "type": "logreg",
+        "temperature": 0.634,
+        "val_macro_f1": 0.938,
+        "val_ece": 0.0239
+      },
+      "permission_language": {
+        "type": "logreg",
+        "temperature": 0.5844,
+        "val_macro_f1": 0.9636,
+        "val_ece": 0.0111
+      },
+      "intent": {
+        "type": "logreg",
+        "temperature": 1.63,
+        "val_macro_f1": 0.7314,
+        "val_ece": 0.1857
+      }
+    },
+    "abstention": {
+      "threshold": 0.73,
+      "val_coverage": 0.8667,
+      "val_accuracy_covered": 0.9808,
+      "val_objective": 0.9392
+    }
+  }
+}

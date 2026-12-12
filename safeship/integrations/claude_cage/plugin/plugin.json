@@ -1,0 +1,33 @@
+{
+  "name": "safeship-gateway",
+  "version": "0.1.0",
+  "title": "SafeShip Semantic Policy Bridge",
+  "description": "Structured policy-mediated project and diagnostics tools routed through the local SafeShip Gateway.",
+  "kind": "host",
+  "permissions": ["files", "network"],
+  "contributes": {
+    "mcpServers": {
+      "safeship": {
+        "command": "${SAFESHIP_PYTHON:-python3}",
+        "args": ["-m", "integrations.mcp.server"],
+        "env": {
+          "SAFESHIP_GATEWAY_URL": "${SAFESHIP_GATEWAY_URL:-http://127.0.0.1:8765}",
+          "SAFESHIP_PROJECT_DIR": "${PROJECT_DIR}",
+          "SAFESHIP_SESSION_ID": "${SAFESHIP_SESSION_ID}",
+          "SAFESHIP_AGENT_TOKEN": "${SAFESHIP_AGENT_TOKEN}"
+        }
+      }
+    },
+    "settings": {
+      "SAFESHIP_GATEWAY_URL": {
+        "type": "string",
+        "title": "Gateway URL",
+        "default": "http://127.0.0.1:8765"
+      },
+      "SAFESHIP_AGENT_TOKEN": {
+        "type": "secret",
+        "title": "Agent Authentication Token"
+      }
+    }
+  }
+}

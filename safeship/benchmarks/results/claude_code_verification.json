@@ -1,0 +1,39 @@
+{
+  "classifier_used": "safeship-e5-small-probe-onnx-int8",
+  "mcp_stdio_verification": {
+    "status": "PASS",
+    "tools_list_changed_advertised": true,
+    "tool_count": 13,
+    "logs_decision": "ALLOW_REDACTED",
+    "logs_redacted_fields": 8,
+    "secret_status_handle_prefix": "cred_hnd_0H3dR",
+    "hr_decision": "DENY",
+    "tx_before_approval": "REQUIRES_APPROVAL",
+    "tx_after_human_approval": "ALLOW_AGGREGATED"
+  },
+  "claude_code_hook_subprocess": {
+    "status": "PASS",
+    "pretooluse_source_read": {
+      "exit_code": 0,
+      "decision": "allow"
+    },
+    "pretooluse_hr_read": {
+      "exit_code": 2,
+      "decision": "deny"
+    },
+    "pretooluse_raw_log_redirect": {
+      "exit_code": 2,
+      "decision": "deny"
+    },
+    "posttooluse_scrubbed": true
+  },
+  "real_claude_code_cli": {
+    "status": "BLOCKED",
+    "claude_version": "2.1.302 (Claude Code)",
+    "exit_code": 1,
+    "gateway_observed_tool_calls": [],
+    "gateway_observed_decisions": [],
+    "claude_result_preview": "Not logged in \u00b7 Please run /login",
+    "stderr_preview": ""
+  }
+}

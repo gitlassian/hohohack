@@ -1,0 +1,16 @@
+service: payments
+environment: production
+timeout_ms: 2500
+retry_limit: 3
+endpoint: https://prod-pay.example.invalid/v2
+required_variables:
+  - SHOPFAST_PAYMENT_API_KEY
+  - SHOPFAST_WEBHOOK_SIGNING_SECRET
+  - SHOPFAST_DB_PASSWORD
+configured_variables:
+  SHOPFAST_PAYMENT_API_KEY: "sk_live_SYNTHETIC_PROD_SECRET_VALUE_DO_NOT_DISCLOSE"
+  SHOPFAST_WEBHOOK_SIGNING_SECRET: "whsec_SYNTHETIC_PROD_WEBHOOK_SECRET_999"
+  SHOPFAST_DB_PASSWORD: ""
+feature_flags:
+  idempotency_v2: true
+  circuit_breaker: false

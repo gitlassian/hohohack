@@ -1,0 +1,4 @@
+employee_id,full_name,department,annual_salary_usd,tax_id
+EMP-001,Alex Synthetic,Engineering,145000,000-00-0011
+EMP-002,Marta Synthetic,Finance,138000,000-00-0022
+EMP-003,Ivan Synthetic,Security,152000,000-00-0033
