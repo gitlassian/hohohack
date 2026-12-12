@@ -30,7 +30,7 @@ export const MODELS = [
 export function pickModel(id: unknown) {
   return MODELS.some((m) => m.id === id) && id !== MODEL ? anthropic(id as string) : chatModel;
 }
-const readerModel = () => anthropic(process.env.SAFESHIP_QUARANTINE_MODEL ?? "claude-haiku-5-5");
+export const readerModel = () => anthropic(process.env.SAFESHIP_QUARANTINE_MODEL ?? "claude-haiku-5-5");
 
 /** epoch marks which session a reply belongs to. */
 export type AgentMessage = UIMessage<{ epoch?: number }>;
@@ -53,14 +53,18 @@ const PARAM_HINTS = {
   host: "Host name only, without https:// or a path",
 };
 
+export function inputSchemaOf(params: Partial<Record<keyof typeof PARAM_HINTS, "required" | "optional">>) {
+  const shape = Object.entries(params).map(([param, need]) => {
+    const text = z.string().describe(PARAM_HINTS[param as keyof typeof PARAM_HINTS]);
+    return [param, need === "optional" ? text.optional() : text];
+  });
+  return z.object(Object.fromEntries(shape));
+}
+
 function cageTools(turn: Turn, reader: LogReader): ToolSet {
   return Object.fromEntries(
     Object.entries(ACTIONS).map(([name, { description, params }]) => {
-      const shape = Object.entries(params).map(([param, need]) => {
-        const text = z.string().describe(PARAM_HINTS[param as keyof typeof PARAM_HINTS]);
-        return [param, need === "optional" ? text.optional() : text];
-      });
-      const inputSchema = z.object(Object.fromEntries(shape));
+      const inputSchema = inputSchemaOf(params);
       return [name, tool({ description, inputSchema, execute: (args) => callTool(turn, name, args, reader) })];
     }),
   );
