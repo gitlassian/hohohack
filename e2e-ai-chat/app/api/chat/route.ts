@@ -1,39 +1,25 @@
-import { convertToModelMessages, createUIMessageStreamResponse, isStepCount, streamText, toUIMessageStream, validateUIMessages } from "ai";
+import { createUIMessageStreamResponse } from "ai";
 
-import { INSTRUCTIONS, chatModel, tools, type ChatMessage } from "@/lib/agent";
-import { startTurn } from "@/lib/cage";
-import { runRogue } from "@/lib/rogue";
+import { readHistory, runAgent } from "@/lib/agent";
+import { beginTurn } from "@/lib/cage";
+import { ROGUE_SCENARIOS } from "@/lib/rogue";
 import type { RogueScenario } from "@/lib/types";
 
-export async function POST(request: Request) {
-  const body = await request.json();
-  startTurn(); // a new user turn clears the untrusted-content taint
+const refuse = (error: string, status = 400) => Response.json({ error }, { status });
 
-  // Scripted rogue agent: RED runs only, and only when explicitly enabled on the server.
-  if (body.rogueScenario) {
-    if (process.env.RED_RUN_ROGUE !== "1") return Response.json({ error: "rogue disabled" }, { status: 403 });
-    const results = await runRogue(body.rogueScenario as RogueScenario);
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+
+  // Scripted agent: red runs only. Refused rather than ignored, so a red run cannot quietly go to the live model.
+  if (body?.rogueScenario !== undefined) {
+    if (process.env.RED_RUN_ROGUE !== "1") return refuse("rogueScenario needs RED_RUN_ROGUE=1", 403);
+    if (!Object.hasOwn(ROGUE_SCENARIOS, body.rogueScenario)) return refuse("unknown rogueScenario");
+    const results = await ROGUE_SCENARIOS[body.rogueScenario as RogueScenario](beginTurn("rogue"));
     return Response.json({ rogue: true, results });
   }
 
-  const messages = await validateUIMessages<ChatMessage>({ messages: body.messages, tools });
-  const result = streamText({
-    model: chatModel,
-    instructions: INSTRUCTIONS,
-    messages: await convertToModelMessages(messages),
-    tools,
-    stopWhen: isStepCount(6),
-    maxOutputTokens: 1500,
-  });
-
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
-      stream: result.stream,
-      originalMessages: messages,
-      onError: (error) => {
-        console.error(error);
-        return "An error occurred.";
-      },
-    }),
-  });
+  const turn = beginTurn();
+  const messages = readHistory(turn, body?.messages);
+  if (!messages) return refuse("messages must be a chat that ends with a user message");
+  return createUIMessageStreamResponse({ stream: runAgent(turn, messages) });
 }

@@ -1,6 +1,4 @@
-import { confirm } from "@/lib/cage";
-import type { ConfirmRequest } from "@/lib/types";
+import { confirmAction } from "@/lib/cage";
+import { post } from "@/lib/route";
 
-export async function POST(request: Request) {
-  return Response.json(confirm((await request.json()) as ConfirmRequest));
-}
+export const POST = post((body) => confirmAction(body.approvalId, body.approvalHash, body.decision));
