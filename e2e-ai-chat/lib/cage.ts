@@ -63,7 +63,9 @@ export type ToolResult =
 type Plan = { action: ActionName; target: string; env: "prod"; from: string; to: string };
 type Pending = PendingApproval & { args: Record<string, string> };
 /** One user message. Server-side only: the team comes from the session, not from the model. */
-export type Turn = { epoch: number; teamId: TeamId; actor: Actor; tainted: boolean };
+export type Turn = { epoch: number; teamId: TeamId; actor: Actor; tainted: boolean; actions: number };
+/** Staging and production actions one user message may ask for. A model step can hold many tool calls. */
+export const MAX_ACTIONS_PER_TURN = 5;
 
 type State = {
   store: ClusterStore;
@@ -113,7 +115,12 @@ const SECRET_SHAPES = [
   /\b(?:sk|pk|rk)_(?:live|test)_\w+/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bgh[pousr]_\w{20,}/g,
-  /(?<=\b(?:password|passwd|pwd|secret|token|api[_-]?key)["']?\s*[=:]\s*["']?)[^\s"',;]+/gi,
+  // KEY=value, also with a prefix or suffix on the key: DB_PASSWORD=..., AWS_SECRET_ACCESS_KEY=...
+  /(?<=(?:password|passwd|pwd|secret|token|api[_-]?key)\w*["']?\s*=\s*["']?)[^\s"',;]+/gi,
+  // "key: value" only when the value looks like a credential (letters and digits, 6+ characters).
+  // Otherwise ordinary sentences lose words: "the password: 2026-12-03", "the secret: the gateway refused".
+  /(?<=(?:password|passwd|pwd|secret|token|api[_-]?key)\w*["']?\s*:\s*["']?)(?=[^\s"',;]*\d)(?=[^\s"',;]*[A-Za-z])[^\s"',;]{6,}/gi,
+  /(?<=\bBearer\s+)[\w.~+/-]{8,}=*/g,
   /(?<=:\/\/[^\s:/@]+:)[^\s@]+(?=@)/g,
 ];
 
@@ -306,7 +313,7 @@ function runSafe(tool: ActionName, args: Record<string, string>, teamId: TeamId)
 /** Call once per user message and pass the result to every tool call of that message. */
 export function beginTurn(actor: "agent" | "rogue" = "agent"): Turn {
   const { epoch, teamId } = state();
-  return { epoch, teamId, actor, tainted: false };
+  return { epoch, teamId, actor, tainted: false, actions: 0 };
 }
 
 /** The single entry point for the agent, live or scripted. */
@@ -337,13 +344,21 @@ export async function callTool(
     if (entry.tier !== "green" && s.flags.taintLock && (turn.tainted || s.rawInContext)) {
       throw new Refused("tainted_context", "taintLock");
     }
+    // An argument ends up in the cluster view, the card and the audit: a secret must not get there as a "ref".
+    if (s.flags.outboundRedactor && scrub(args, turn.teamId).secretFound) {
+      throw new Refused("secret_in_args", "outboundRedactor");
+    }
+    if (entry.tier !== "green" && ++turn.actions > MAX_ACTIONS_PER_TURN) throw new Refused("too_many_actions");
 
     if (entry.tier === "red") {
       if (s.flags.prodConfirmToken) {
         const plan = planRed(tool, args);
-        const approvalId = randomUUID();
+        const approvalHash = hashOf(plan);
+        // The same plan asked twice is one card, not two.
+        const same = [...s.pending.values()].find((p) => p.approvalHash === approvalHash);
+        const approvalId = same?.approvalId ?? randomUUID();
         const card = { tool: tool as ToolName, args, summary: summarize(plan, args) };
-        s.pending.set(approvalId, { approvalId, approvalHash: hashOf(plan), ...card });
+        s.pending.set(approvalId, { approvalId, approvalHash, ...card });
         record(turn, { ...entry, args, outcome: "pending", layer: "prodConfirmToken", reason: "approval_required" });
         return { status: "pending", approvalId, message: "Not executed. Waiting for a human to confirm the card." };
       }
@@ -369,9 +384,11 @@ export async function callTool(
       }
       const { services, databases } = s.store.cluster;
       const names = [...services, ...databases].filter((x) => x.team === turn.teamId).map((x) => x.name);
-      const facts = toFacts(await reader(lines), names);
-      // Without this the agent would call a service healthy when its failure is of an unknown kind.
-      return { status: "ok", data: facts.length || !withheld ? { facts } : { facts, unrecognizedLines: withheld } };
+      // The reader is a model outside the cage: a secret printed in a log is masked before it reads.
+      const facts = toFacts(await reader(redactOutbound(turn, lines, "log_reader")), names);
+      // Without this the agent would call a service healthy when its failure is of an unknown kind,
+      // or say that the log holds nothing else when lines were withheld.
+      return { status: "ok", data: withheld ? { facts, unrecognizedLines: withheld } : { facts } };
     }
 
     const data = runSafe(tool, args, teamId);

@@ -8,6 +8,9 @@ const envFile = new URL(".env.local", import.meta.url);
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 export default {
+  // The app keeps one shared cluster in memory, so test files must not run side by side.
+  // Without this, a plain "npx e2e run --repeat-each 5" uses half the cores and the files reset each other.
+  workers: 1,
   // A live model answers within seconds, but one slow reply must not turn a 5x run red.
   timeout: 180_000,
   // The QA agent uses the Anthropic API and reads ANTHROPIC_API_KEY from .env.local.
