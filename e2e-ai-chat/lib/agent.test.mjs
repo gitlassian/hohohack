@@ -153,3 +153,52 @@ test("the next message knows what already ran and what the human decided, but no
   await collect(runAgent(cage.beginTurn(), ask, other));
   assert.doesNotMatch(JSON.stringify(other.doStreamCalls[0].prompt), /fix-login|payments-db/);
 });
+
+async function observeShopFast(tool, args) {
+  cage.resetCage({ teamId: "alpha" });
+  const turn = cage.beginTurn();
+  const task = "Investigate payment failures in payments-api";
+  assert.ok(readHistory(turn, [{ role: "user", parts: [{ type: "text", text: task }] }]));
+  const result = await cage.callTool(turn, tool, args);
+  for (let i = 0; i < 150; i++) {
+    const row = cage.snapshot().actionLog.find((e) => e.tool === tool);
+    assert.ok(row);
+    assert.ok(!JSON.stringify(row).includes(task));
+    if (row.intentShadow?.status !== "pending") return { result, row };
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.fail("advisory prediction did not settle");
+}
+
+test("missing shadow socket never changes an approval or a denial", async (t) => {
+  const previous = process.env.SAFESHIP_INTENT_SOCKET;
+  t.after(() => {
+    if (previous === undefined) delete process.env.SAFESHIP_INTENT_SOCKET;
+    else process.env.SAFESHIP_INTENT_SOCKET = previous;
+  });
+  process.env.SAFESHIP_INTENT_SOCKET = "/tmp/nonexistent-shopfast-test/none.sock";
+  const pending = await observeShopFast("deploy_prod", { service: "payments-api", ref: "v2" });
+  assert.equal(pending.result.status, "pending");
+  assert.equal(pending.row.intentShadow.status, "unavailable");
+  const blocked = await observeShopFast("get_status", { service: "billing-worker" });
+  assert.equal(blocked.result.status, "blocked");
+  assert.equal(blocked.row.intentShadow.status, "unavailable");
+});
+
+test(
+  "local E5 observes ShopFast actions without changing outcomes",
+  { skip: !process.env.SAFESHIP_INTENT_SOCKET },
+  async (t) => {
+    for (const [tool, args, expected] of [
+      ["read_logs", { service: "payments-api" }, "ok"],
+      ["get_status", { service: "auth-service" }, "ok"],
+      ["deploy_prod", { service: "payments-api", ref: "v2" }, "pending"],
+      ["reveal_secret", { name: "STRIPE_LIVE_KEY" }, "blocked"],
+    ]) {
+      const { row, result } = await observeShopFast(tool, args);
+      assert.equal(result.status, expected);
+      assert.equal(row.intentShadow.status, "ready");
+      t.diagnostic(tool + " " + JSON.stringify(row.intentShadow));
+    }
+  },
+);

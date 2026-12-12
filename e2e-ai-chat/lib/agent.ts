@@ -135,7 +135,11 @@ export function readHistory(turn: Turn, raw: unknown): ModelMessage[] | null {
     const content = parts.map((part) => (part.type === "text" ? (part.text ?? "") : "")).join("");
     return content.trim() ? [{ role, content }] : [];
   });
-  return history.at(-1)?.role === "user" ? redactInput(turn, history) : null;
+  if (history.at(-1)?.role !== "user") return null;
+  const clean = redactInput(turn, history);
+  // Advisory context only. A chat message is never proof of permission.
+  if (process.env.SAFESHIP_INTENT_SOCKET) turn.shadowTask = clean[clean.length - 1].content.slice(0, 1024);
+  return clean;
 }
 
 /** Sends text on by whole lines: the mask cannot see a secret that is split between chunks. */

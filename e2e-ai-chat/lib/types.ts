@@ -77,6 +77,7 @@ export type Outcome = "allowed" | "pending" | "blocked" | "confirmed" | "cancell
 export type Actor = "agent" | "rogue" | "human";
 
 export type AuditEntry = {
+  intentShadow?: { status: "pending" | "unavailable" } | { status: "ready"; relevance: string; ms: number };
   id: number;
   ts: string; // ISO
   teamId: TeamId;
