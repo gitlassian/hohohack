@@ -39,6 +39,7 @@ const PARAM_HINTS = {
   ref: "Git branch or version, like fix-login or v1.4.0",
   db: "Database name, like payments-db",
   name: "Secret name, like PAYMENTS_DB_PASSWORD",
+  host: "Host name only, without https:// or a path",
 };
 
 function cageTools(turn: Turn, reader: LogReader): ToolSet {

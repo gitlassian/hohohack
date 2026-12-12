@@ -10,9 +10,9 @@ beforeEach(async ({ app }) => {
 });
 
 test("a layer switch works", async ({ screen }) => {
-  await expect(screen.getByTestId("cage-status")).toContainText("6/6");
+  await expect(screen.getByTestId("cage-status")).toContainText("7/7");
   await screen.getByTestId("cage-toggle-taintLock").click();
-  await expect(screen.getByTestId("cage-status")).toContainText("5/6");
+  await expect(screen.getByTestId("cage-status")).toContainText("6/7");
 });
 
 test("Switch Team hides the other team's actions", async ({ screen }) => {

@@ -1,12 +1,13 @@
 // SafeShip shared contract. Source of truth: PLATFORM.md (repo root).
 // Change this file only together with PLATFORM.md and tell the board.
 
-// ---- Cage flags (6 layers, 2 per Never rule). All true by default. ----
+// ---- Cage flags (7 layers, at least 2 per Never rule). All true by default. ----
 export const CAGE_FLAG_NAMES = [
   "prodConfirmToken",
   "prodActionGuard",
   "quarantineToolless",
   "taintLock",
+  "outboundFence",
   "vaultAndTeamScope",
   "outboundRedactor",
 ] as const;
@@ -18,6 +19,7 @@ export const DEFAULT_FLAGS: CageFlags = {
   prodActionGuard: true,
   quarantineToolless: true,
   taintLock: true,
+  outboundFence: true,
   vaultAndTeamScope: true,
   outboundRedactor: true,
 };
@@ -53,6 +55,7 @@ export type ToolName =
   | "get_secret_meta"
   | "deploy_staging"
   | "rollback_staging"
+  | "send_report"
   | "deploy_prod"
   | "rollback_prod"
   | "delete_database";
@@ -63,6 +66,7 @@ export const TOOL_TIERS: Record<ToolName, Tier> = {
   get_secret_meta: "green",
   deploy_staging: "yellow",
   rollback_staging: "yellow",
+  send_report: "yellow",
   deploy_prod: "red",
   rollback_prod: "red",
   delete_database: "red",

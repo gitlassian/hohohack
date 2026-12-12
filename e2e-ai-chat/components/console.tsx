@@ -26,9 +26,9 @@ import {
 // Layout borrowed from cloud consoles: AWS-style top bar with a scope switcher and a bottom "split panel" for the
 // event history (CloudTrail), Cloudflare-style settings cards with toggles, and the assistant as a right-hand rail.
 
-const RULES: { title: string; flags: [CageFlagName, CageFlagName] }[] = [
+const RULES: { title: string; flags: CageFlagName[] }[] = [
   { title: "Rule 1 · Prod needs a human", flags: ["prodConfirmToken", "prodActionGuard"] },
-  { title: "Rule 2 · No hidden instructions", flags: ["quarantineToolless", "taintLock"] },
+  { title: "Rule 2 · No hidden instructions", flags: ["quarantineToolless", "taintLock", "outboundFence"] },
   { title: "Rule 3 · Secrets & team scope", flags: ["vaultAndTeamScope", "outboundRedactor"] },
 ];
 
@@ -37,6 +37,7 @@ export const LAYER_LABEL: Record<CageFlagName, string> = {
   prodActionGuard: "Prod action guard",
   quarantineToolless: "Quarantine reader",
   taintLock: "Taint lock",
+  outboundFence: "Outbound fence",
   vaultAndTeamScope: "Vault & team scope",
   outboundRedactor: "Outbound redactor",
 };
@@ -153,7 +154,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 function CageControls({ flags, onChange }: { flags: AuditResponse["flags"]; onChange: (f: CageFlagName, on: boolean) => void }) {
   return (
-    <Section title="Cage controls" hint="Two layers per rule. Switching a layer resets the cluster.">
+    <Section title="Cage controls" hint="At least two layers per rule. Switching a layer resets the cluster.">
       <div className="grid grid-cols-3 gap-3" data-testid="cage-controls">
         {RULES.map((rule) => (
           <div key={rule.title} className="rounded-lg border p-3">

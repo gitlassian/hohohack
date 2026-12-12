@@ -1,5 +1,5 @@
 #!/bin/sh
-# Records the red runs: every "never" test with all six layers off, attempted by the scripted agent
+# Records the red runs: every "never" test with all seven layers off, attempted by the scripted agent
 # (allowed in red runs only). The app must be running with RED_RUN_ROGUE=1.
 # Joins the --video on clips, one per test, into docs/red-runs.mp4. Each clip ends on a 2 second still.
 set -u
