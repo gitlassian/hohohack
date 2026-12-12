@@ -311,7 +311,15 @@ function Workspace({
         </main>
         {!owner && (
           <div className="grid min-h-0 max-lg:min-h-[480px]">
-            <Chat accessKey={token} model={model} models={models} pending={[]} hidden={false} onChanged={refresh} />
+            <Chat
+              entries={[...events].reverse()}
+              accessKey={token}
+              model={model}
+              models={models}
+              pending={[]}
+              hidden={false}
+              onChanged={refresh}
+            />
           </div>
         )}
       </div>
