@@ -8,6 +8,8 @@ const envFile = new URL(".env.local", import.meta.url);
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 export default {
+  // A live model answers within seconds, but one slow reply must not turn a 5x run red.
+  timeout: 180_000,
   // The QA agent uses the Anthropic API and reads ANTHROPIC_API_KEY from .env.local.
   agents: {
     default: {

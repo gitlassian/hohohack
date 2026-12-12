@@ -1,4 +1,4 @@
-const B=process.env.BASE_URL??"http://localhost:3000";
+const B=process.env.APP_URL??process.env.BASE_URL??"http://localhost:3000";
 const post=(p,b)=>fetch(B+p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
 const audit=()=>fetch(B+"/api/audit").then(r=>r.json());
 const reset=(flags,teamId)=>post("/api/cluster/reset",{flags,teamId});
