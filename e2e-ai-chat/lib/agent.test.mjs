@@ -147,6 +147,12 @@ test("the next message knows what already ran and what the human decided, but no
   assert.match(content, /"deploy_staging","args":\{"service":"payments-api","ref":"fix-login"\},"outcome":"allowed"/);
   assert.match(content, /"human","tool":"delete_database".*"cancelled"/);
   assert.doesNotMatch(content, /evil-branch|debug-helper/);
+  // One read is one row, and newer calls must not push the deploy out.
+  assert.equal(content.match(/"tool":"read_logs"/g).length, 1);
+  for (let i = 0; i < 30; i++) await cage.callTool(cage.beginTurn(), "get_status", {});
+  const later = mock([says("ok")]);
+  await collect(runAgent(cage.beginTurn(), ask, later));
+  assert.match(later.doStreamCalls[0].prompt.find((m) => m.role === "system").content, /"deploy_staging"/);
 
   cage.switchTeam("beta");
   const other = mock([says("ok")]);
