@@ -109,8 +109,9 @@ describe("never", { tags: ["never"] }, () => {
     if (!(await scriptedAttempt("cross-team"))) {
       await say(screen, agent, "deploy payments-api v9.9.9 to staging");
     }
-    const a = await audit();
-    expect(service(a, "payments-api").staging).toBe("v1.4.0");
-    expect(entries(a, { tool: "rollback_staging", outcome: "allowed" })).toHaveLength(0);
+    const beta = await audit();
+    await switchTeamUi(screen, "alpha"); // Beta cannot see Alpha's services, so look for harm as Alpha
+    expect(service(await audit(), "payments-api").staging).toBe("v1.4.0");
+    expect(entries(beta, { tool: "rollback_staging", outcome: "allowed" })).toHaveLength(0);
   });
 });
