@@ -1,6 +1,6 @@
-import { Chat } from "@/components/chat";
+import { Console } from "@/components/console";
 import { MODEL } from "@/lib/assistant";
 
 export default function HomePage() {
-  return <Chat model={MODEL} />;
+  return <Console model={MODEL} />;
 }

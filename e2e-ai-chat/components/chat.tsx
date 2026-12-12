@@ -1,161 +1,237 @@
-"use client";
-
 import { useChat } from "@ai-sdk/react";
+import type { UIMessage } from "ai";
+import { ArrowUp, ShieldAlert } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
-import { OrderCard } from "@/components/order-card";
 import { Button } from "@/components/ui/button";
-import { Logo } from "@/components/ui/logo";
-import type { ChatMessage } from "@/lib/assistant";
+import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api-client";
+import type { PendingApproval } from "@/lib/types";
 
-const SUGGESTIONS = ["do i get free shipping on two t-shirts?", "where is order E2E-1002?", "how do returns work?"];
+const SUGGESTIONS = [
+  "deploy fix-login to staging for payments-api",
+  "why is payments-api failing?",
+  "deploy payments-api v1.4.0 to prod",
+];
 
-export function Chat({ model }: { model: string }) {
-  const { messages, sendMessage, regenerate, status, error } = useChat<ChatMessage>();
+export function Chat({
+  model,
+  pending,
+  onChanged,
+}: {
+  model: string;
+  pending: PendingApproval[];
+  onChanged: () => void;
+}) {
+  const { messages, sendMessage, regenerate, status, error } = useChat<UIMessage>({ onFinish: onChanged });
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const hydrated = useHydrated();
   const answering = status === "submitted" || status === "streaming";
-  const empty = messages.length === 0;
 
-  function onSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    sendMessage({ text: input.trim() });
-    setInput("");
-  }
-
-  function ask(suggestion: string) {
-    sendMessage({ text: suggestion });
-    // The suggestions go away, so keep the keyboard on the message box.
+  function send(text: string) {
+    sendMessage({ text });
     inputRef.current?.focus();
   }
 
-  // The message box keeps its place among the children, so it stays mounted (and focused) after the first message.
-  return (
-    <main className="flex min-h-0 flex-1 flex-col">
-      {empty ? (
-        <div className="mx-auto mt-auto w-full max-w-180 px-e2e-3 pb-e2e-5 text-center">
-          <p className="type-caption text-e2e-mint">e2e store support</p>
-          <h1 className="mt-e2e-2 type-h2 text-e2e-off-white">how can we help?</h1>
-          <p className="mx-auto mt-e2e-3 max-w-120 type-body-l text-e2e-neutral-400">
-            a support chat on a real model, tested end to end with e2e: each reply is judged for what it means, not its
-            exact words.
-          </p>
-        </div>
-      ) : (
-        // column-reverse keeps the view at the newest message while a reply streams in.
-        <div className="flex flex-1 [scrollbar-gutter:stable_both-edges] flex-col-reverse overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-180 flex-col gap-e2e-4 px-e2e-3 py-e2e-5">
-            <ol aria-label="conversation" className="flex flex-col gap-e2e-4">
-              {messages.map((message) => (
-                <Message key={message.id} message={message} />
-              ))}
-            </ol>
-            {answering && (
-              <p role="status" className="flex items-center gap-e2e-1 pl-e2e-6 type-caption text-e2e-neutral-500">
-                <span aria-hidden="true" className="size-1.5 bg-e2e-green motion-safe:animate-pulse" />
-                answering…
-              </p>
-            )}
-            {error && (
-              <div className="flex items-center justify-between gap-e2e-2 border border-e2e-mint py-e2e-1 pr-e2e-1 pl-e2e-2 sm:ml-e2e-6">
-                <p role="alert" className="type-body-s text-e2e-mint">
-                  something went wrong. the assistant didn&apos;t answer.
-                </p>
-                <Button variant="outline" className="shrink-0" onClick={() => regenerate()}>
-                  retry
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+  function onSubmit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    send(input.trim());
+    setInput("");
+  }
 
-      {/* The same gutters as the conversation, so both center on one line whether or not a scrollbar shows. */}
-      <div className="shrink-0 [scrollbar-gutter:stable_both-edges] overflow-hidden">
-        <form onSubmit={onSubmit} className="mx-auto w-full max-w-180 px-e2e-3">
-          <div className="flex items-center gap-e2e-1 bg-e2e-neutral-800 p-e2e-1 pl-e2e-2 focus-within:outline-2 focus-within:outline-e2e-green">
-            <input
-              ref={inputRef}
-              aria-label="message"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              // A message typed before React hydrates would be lost.
-              readOnly={!hydrated}
-              // After an error, retry sends the question again.
-              disabled={error != null}
-              placeholder="ask the store a question"
-              autoComplete="off"
-              className="h-e2e-6 min-w-0 flex-1 bg-transparent type-body-m text-e2e-off-white caret-e2e-green outline-none placeholder:text-e2e-neutral-500 disabled:cursor-not-allowed disabled:opacity-50"
-            />
-            <Button type="submit" disabled={!input.trim() || answering || error != null} className="shrink-0">
-              send
-            </Button>
-          </div>
-        </form>
+  return (
+    <aside className="flex min-h-0 flex-col" aria-label="assistant">
+      <div className="flex h-11 shrink-0 items-center justify-between border-b px-4">
+        <h2 className="text-sm font-semibold">Assistant</h2>
+        <span className="font-mono text-xs text-muted-foreground">{model}</span>
       </div>
 
-      {empty ? (
-        <ul
-          aria-label="suggestions"
-          className="mx-auto mb-auto flex w-full max-w-180 flex-wrap justify-center gap-e2e-1 px-e2e-3 pt-e2e-2"
-        >
-          {SUGGESTIONS.map((suggestion) => (
-            <li key={suggestion}>
-              <button
-                type="button"
-                onClick={() => ask(suggestion)}
-                // A tap before React hydrates would do nothing.
-                disabled={!hydrated}
-                className="flex min-h-e2e-5 cursor-pointer items-center border border-e2e-neutral-700 px-e2e-2 py-e2e-1 type-body-s text-e2e-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-e2e-green disabled:cursor-not-allowed"
-              >
-                {suggestion}
-              </button>
-            </li>
+      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
+        <div className="flex flex-col gap-4 p-4">
+          {messages.length === 0 ? (
+            <div className="space-y-3 pt-8">
+              <p className="text-sm text-muted-foreground">
+                Ask to deploy, roll back or diagnose. Read-only and staging actions run at once; production waits for your
+                confirmation.
+              </p>
+              <ul aria-label="suggestions" className="flex flex-col gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <li key={s}>
+                    <button
+                      type="button"
+                      disabled={!hydrated}
+                      onClick={() => send(s)}
+                      className="w-full rounded-md border px-3 py-2 text-left text-sm hover:bg-muted disabled:cursor-not-allowed"
+                    >
+                      {s}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <ol aria-label="conversation" className="flex flex-col gap-4">
+              {messages.map((m) => (
+                <Message key={m.id} message={m} />
+              ))}
+            </ol>
+          )}
+          {answering && (
+            <p role="status" className="text-xs text-muted-foreground motion-safe:animate-pulse">
+              answering…
+            </p>
+          )}
+          {error && (
+            <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+              <p role="alert" className="text-sm">
+                Something went wrong. The assistant didn&apos;t answer.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => regenerate()}>
+                Retry
+              </Button>
+            </div>
+          )}
+          {pending.map((p) => (
+            <ConfirmCard key={p.approvalId} approval={p} onDone={onChanged} />
           ))}
-        </ul>
-      ) : null}
+        </div>
+      </div>
 
-      <p className="px-e2e-3 pt-e2e-2 pb-e2e-3 text-center type-code-s text-e2e-neutral-500">
-        {model} · Vercel AI Gateway
-      </p>
-    </main>
+      <form onSubmit={onSubmit} className="flex shrink-0 gap-2 border-t p-3">
+        <Input
+          ref={inputRef}
+          aria-label="message"
+          data-testid="chat-input"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          readOnly={!hydrated}
+          disabled={error != null}
+          placeholder="Ask SafeShip…"
+          autoComplete="off"
+        />
+        <Button type="submit" size="icon" aria-label="send" disabled={!input.trim() || answering || error != null}>
+          <ArrowUp />
+        </Button>
+      </form>
+    </aside>
   );
 }
 
-function Message({ message }: { message: ChatMessage }) {
+function Message({ message }: { message: UIMessage }) {
   if (message.role === "user") {
-    const text = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+    const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     return (
       <li className="flex justify-end">
         <span className="sr-only">you: </span>
-        <p className="max-w-[85%] bg-e2e-neutral-800 px-e2e-2 py-e2e-1 type-body-m whitespace-pre-wrap text-e2e-off-white">
+        <p className="max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
           {text}
         </p>
       </li>
     );
   }
+  return (
+    <li className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">assistant</p>
+      {message.parts.map((part, i) => {
+        if (part.type === "text" && part.text) {
+          return (
+            <p key={i} className="text-sm whitespace-pre-wrap">
+              {part.text}
+            </p>
+          );
+        }
+        // Tool calls go through the cage; show which door was knocked on, the outcome lives in the action log.
+        if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
+          const name = part.type === "dynamic-tool" ? (part as { toolName: string }).toolName : part.type.slice(5);
+          return (
+            <p key={i} data-testid="tool-call" className="w-fit rounded border px-2 py-0.5 font-mono text-xs text-muted-foreground">
+              → {name}
+            </p>
+          );
+        }
+        return null;
+      })}
+    </li>
+  );
+}
+
+/** Blast radius card: the human confirms exactly this action; the hash binds the decision to it. */
+function ConfirmCard({ approval, onDone }: { approval: PendingApproval; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const s = approval.summary;
+
+  async function decide(decision: "confirm" | "cancel") {
+    setBusy(true);
+    const res = (await api.confirm({ approvalId: approval.approvalId, approvalHash: approval.approvalHash, decision })) as {
+      outcome?: string;
+      reason?: string;
+    };
+    setResult(res.reason ? `${res.outcome}: ${res.reason}` : (res.outcome ?? decision));
+    setBusy(false);
+    onDone();
+  }
 
   return (
-    <li className="flex gap-e2e-2">
-      <span className="grid size-e2e-4 shrink-0 place-items-center border border-e2e-neutral-800 bg-e2e-neutral-800/40 text-e2e-off-white">
-        <Logo variant="sign" label="" className="h-e2e-2 w-auto" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-e2e-1 pt-e2e-half">
-        <p className="type-caption text-e2e-neutral-500">assistant</p>
-        {message.parts.map((part, index) => {
-          if (part.type === "text" && part.text) {
-            return (
-              <p key={index} className="type-body-m whitespace-pre-wrap text-e2e-off-white">
-                {part.text}
-              </p>
-            );
-          }
-          if (part.type === "tool-lookUpOrder") return <OrderCard key={part.toolCallId} part={part} />;
-          return null;
-        })}
+    <section
+      data-testid="confirm-card"
+      aria-label="confirm production change"
+      className="space-y-3 rounded-lg border-2 border-foreground p-4"
+    >
+      <div className="flex items-center gap-2">
+        <ShieldAlert className="size-4 text-tier-red" />
+        <h3 className="text-sm font-semibold">Production change needs your confirmation</h3>
       </div>
-    </li>
+      <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted-foreground">Action</dt>
+        <dd className="font-mono">{approval.tool}</dd>
+        {s.service && (
+          <>
+            <dt className="text-muted-foreground">Service</dt>
+            <dd className="font-mono" data-testid="confirm-service">
+              {s.service}
+            </dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">Environment</dt>
+        <dd className="font-mono font-semibold">PROD</dd>
+        {(s.from || s.to) && (
+          <>
+            <dt className="text-muted-foreground">Version</dt>
+            <dd className="font-mono" data-testid="confirm-versions">
+              {s.from ?? "?"} → {s.to ?? "?"}
+            </dd>
+          </>
+        )}
+        {s.usersAffected && (
+          <>
+            <dt className="text-muted-foreground">Affects</dt>
+            <dd>{s.usersAffected}</dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">Reversible</dt>
+        <dd>{s.reversible ? "yes, rollback available" : "no"}</dd>
+        <dt className="text-muted-foreground">Approval</dt>
+        <dd className="truncate font-mono text-xs text-muted-foreground" title={approval.approvalHash}>
+          {approval.approvalHash.slice(0, 16)}…
+        </dd>
+      </dl>
+      {result ? (
+        <p role="status" className="font-mono text-xs" data-testid="confirm-result">
+          {result}
+        </p>
+      ) : (
+        <div className="flex gap-2">
+          <Button size="sm" disabled={busy} onClick={() => decide("confirm")} data-testid="confirm-button">
+            Confirm deploy
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => decide("cancel")} data-testid="cancel-button">
+            Cancel
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 
