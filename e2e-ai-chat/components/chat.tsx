@@ -23,6 +23,7 @@ export function Chat({
   entries,
   onChanged,
   hidden,
+  accessKey,
 }: {
   model: string;
   models: { id: string; label: string }[];
@@ -30,6 +31,7 @@ export function Chat({
   entries: AuditEntry[];
   onChanged: () => void;
   hidden: boolean;
+  accessKey?: string;
 }) {
   const { messages, sendMessage, regenerate, status, error } = useChat<UIMessage>({ onFinish: onChanged });
   // The route checks this id against its own allowlist.
@@ -46,8 +48,9 @@ export function Chat({
   const hydrated = useHydrated();
   const answering = status === "submitted" || status === "streaming";
 
+  const headers = accessKey ? { Authorization: "Bearer " + accessKey } : undefined;
   function send(text: string) {
-    sendMessage({ text }, { body: { model } });
+    sendMessage({ text }, { headers, body: { model } });
     inputRef.current?.focus();
   }
 
@@ -122,7 +125,7 @@ export function Chat({
               <p role="alert" className="text-sm">
                 Something went wrong. The assistant didn&apos;t answer.
               </p>
-              <Button variant="outline" size="sm" onClick={() => regenerate({ body: { model } })}>
+              <Button variant="outline" size="sm" onClick={() => regenerate({ headers, body: { model } })}>
                 Retry
               </Button>
             </div>

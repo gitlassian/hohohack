@@ -166,10 +166,11 @@ function maskText(turn: Turn) {
  * What already happened, from the server's own audit. readHistory drops old tool calls, and without this the model takes
  * its earlier "I deployed it" for a false claim and deploys again. It also shows what the human confirmed or cancelled.
  */
-function actionLog() {
+function actionLog(turn: Turn) {
   const done = snapshot()
     .actionLog.filter(
       (entry) =>
+        (!turn.principal || entry.user === turn.principal.id || entry.requester === turn.principal.id) &&
         Object.hasOwn(ACTIONS, entry.tool) &&
         // One read_logs adds "blocked" rows about withheld lines; the model counts them as extra, failed reads.
         !(entry.tool === "read_logs" && entry.outcome === "blocked" && entry.layer === "quarantineToolless"),
@@ -193,7 +194,7 @@ export function runAgent(
   const result = streamText({
     model,
     reasoning: "low",
-    instructions: `${INSTRUCTIONS}\nThe user is on team ${turn.teamId}.\n${actionLog()}`,
+    instructions: `${INSTRUCTIONS}\nThe user is on team ${turn.teamId}.\n${turn.principal ? "Only the project owner reviews pending actions. Tell the requester to wait and retry a held log read after approval.\n" : ""}${actionLog(turn)}`,
     messages,
     tools: cageTools(turn, reader),
     stopWhen: isStepCount(8),

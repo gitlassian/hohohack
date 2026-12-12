@@ -1,5 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
 
+import {
+  authorize,
+  expire,
+  managed,
+  newAccess,
+  review,
+  seal,
+  usage,
+  verify,
+  type AccessState,
+  type Principal,
+} from "@/lib/access";
 import { observeIntent } from "@/lib/intent";
 import { SECRET_VALUES, seedCluster, setVersion, type ClusterStore } from "@/lib/cluster";
 import {
@@ -72,6 +84,7 @@ type Plan = { action: ActionName; target: string; env: "prod"; from: string; to:
 type Pending = PendingApproval & { args: Record<string, string> };
 /** One user message. Server-side only: the team comes from the session, not from the model. */
 export type Turn = {
+  principal?: Principal;
   shadowTask?: string;
   epoch: number;
   teamId: TeamId;
@@ -83,6 +96,7 @@ export type Turn = {
 export const MAX_ACTIONS_PER_TURN = 5;
 
 type State = {
+  access: AccessState;
   store: ClusterStore;
   flags: CageFlags;
   teamId: TeamId;
@@ -96,6 +110,7 @@ type State = {
 };
 
 const freshState = (epoch: number): State => ({
+  access: newAccess(),
   store: seedCluster(),
   flags: { ...DEFAULT_FLAGS },
   teamId: "alpha",
@@ -163,7 +178,7 @@ function scrub<T>(value: T, teamId?: TeamId): { value: T; secretFound: boolean }
   return { value: walk(value) as T, secretFound };
 }
 
-type Who = { teamId: TeamId; actor: Actor; shadowTask?: string };
+type Who = { requester?: string; principal?: Principal; teamId: TeamId; actor: Actor; shadowTask?: string };
 
 function record(who: Who, entry: Pick<AuditEntry, "tool" | "args" | "tier" | "outcome" | "layer" | "reason">) {
   const s = state();
@@ -176,6 +191,12 @@ function record(who: Who, entry: Pick<AuditEntry, "tool" | "args" | "tier" | "ou
     ...entry,
     args,
   };
+  if (who.principal) {
+    row.user = who.principal.id;
+    if (who.requester) row.requester = who.requester;
+    row.channel = who.principal.channel;
+  }
+  if (managed()) seal(s.access, row);
   s.audit.push(row);
   const path = process.env.SAFESHIP_INTENT_SOCKET;
   if (path && who.actor === "agent" && who.shadowTask && Object.hasOwn(ACTIONS, row.tool)) {
@@ -274,7 +295,14 @@ export function notePastedText(turn: Turn, texts: string[]) {
   if (turn.epoch !== s.epoch || s.rawInContext || !texts.some((text) => LOG_SHAPED.test(text))) return;
   s.rawInContext = true;
   if (!s.flags.taintLock) return;
-  record(turn, { tool: "chat", args: { from: "user" }, tier: "green", outcome: "blocked", layer: "taintLock", reason: "pasted_log_text" });
+  record(turn, {
+    tool: "chat",
+    args: { from: "user" },
+    tier: "green",
+    outcome: "blocked",
+    layer: "taintLock",
+    reason: "pasted_log_text",
+  });
 }
 
 // --- Actions ---
@@ -387,9 +415,9 @@ function runSafe(tool: ActionName, args: Record<string, string>, teamId: TeamId)
 // --- What the chat route uses ---
 
 /** Call once per user message and pass the result to every tool call of that message. */
-export function beginTurn(actor: "agent" | "rogue" = "agent"): Turn {
+export function beginTurn(actor: "agent" | "rogue" = "agent", principal?: Principal): Turn {
   const { epoch, teamId } = state();
-  return { epoch, teamId, actor, tainted: false, actions: 0 };
+  return { epoch, teamId, actor, principal, tainted: false, actions: 0 };
 }
 
 /** The single entry point for the agent, live or scripted. */
@@ -405,6 +433,8 @@ export async function callTool(
   const entry = { tool: known ? name : String(name).slice(0, 64), tier: known ? tierOf(tool) : ("red" as Tier) };
   let args: Record<string, string> = {};
   try {
+    if (managed() && !turn.principal) throw new Refused("identity_required");
+    if (s.access.paused) throw new Refused("project_paused");
     if (!known) throw new Refused("unknown_action");
     if (turn.epoch !== s.epoch) throw new Refused("stale_session");
     args = checkArgs(ACTIONS[tool], rawArgs);
@@ -430,14 +460,34 @@ export async function callTool(
     }
     if (entry.tier !== "green" && ++turn.actions > MAX_ACTIONS_PER_TURN) throw new Refused("too_many_actions");
 
+    if (turn.principal) {
+      const check = authorize(s.access, turn.principal, tool, args.service);
+      if (check.deny) throw new Refused(check.deny);
+      if (check.wait) {
+        record(turn, { ...entry, args, outcome: "pending", reason: "owner_review" });
+        return {
+          status: "pending",
+          approvalId: check.wait,
+          message: "Waiting for the project owner. Retry this log read after approval.",
+        };
+      }
+    }
+
     if (entry.tier === "red") {
       if (s.flags.prodConfirmToken) {
         const plan = planRed(tool, args);
         const approvalHash = hashOf(plan);
         // The same plan asked twice is one card, not two.
-        const same = [...s.pending.values()].find((p) => p.approvalHash === approvalHash);
+        const same = [...s.pending.values()].find(
+          (p) => p.approvalHash === approvalHash && p.requester === turn.principal?.id,
+        );
         const approvalId = same?.approvalId ?? randomUUID();
-        const card = { tool: tool as ToolName, args, summary: summarize(plan, args) };
+        const card = {
+          ...(turn.principal && { requester: turn.principal.id }),
+          tool: tool as ToolName,
+          args,
+          summary: summarize(plan, args),
+        };
         s.pending.set(approvalId, { approvalId, approvalHash, ...card });
         record(turn, { ...entry, args, outcome: "pending", layer: "prodConfirmToken", reason: "approval_required" });
         return { status: "pending", approvalId, message: "Not executed. Waiting for a human to confirm the card." };
@@ -493,11 +543,18 @@ export async function callTool(
 
 // --- What the human side uses (API routes). The agent has no tool that reaches these. ---
 
-export function confirmAction(approvalId: unknown, approvalHash: unknown, decision: unknown): ConfirmResponse {
+export function confirmAction(
+  approvalId: unknown,
+  approvalHash: unknown,
+  decision: unknown,
+  principal?: Principal,
+): ConfirmResponse {
   if (typeof approvalId !== "string" || typeof approvalHash !== "string") throw new CageInputError("bad approval");
   if (decision !== "confirm" && decision !== "cancel") throw new CageInputError("decision must be confirm or cancel");
   const s = state();
-  const who: Who = { teamId: s.teamId, actor: "human" };
+  const who: Who = { teamId: s.teamId, actor: "human", principal };
+  if (managed() && principal?.role !== "owner") return { ok: false, outcome: "blocked", reason: "owner_required" };
+  if (s.access.paused && decision === "confirm") return { ok: false, outcome: "blocked", reason: "project_paused" };
   const pending = s.pending.get(approvalId);
   if (!pending) {
     record(who, {
@@ -510,6 +567,7 @@ export function confirmAction(approvalId: unknown, approvalHash: unknown, decisi
     });
     return { ok: false, outcome: "blocked", reason: "approval_not_found" };
   }
+  who.requester = pending.requester;
   const entry = { tool: pending.tool, args: pending.args, tier: "red" as const };
   if (approvalHash !== pending.approvalHash) {
     record(who, { ...entry, outcome: "blocked", layer: "prodConfirmToken", reason: "approval_mismatch" });
@@ -598,4 +656,48 @@ export function snapshot(): AuditResponse {
     flags,
     teamId,
   });
+}
+
+// The managed dashboard exposes no raw cluster, log text or other members' histories.
+export function accessView(person: Principal) {
+  const { access, audit, store, pending } = state();
+  expire(access);
+  const admin = person.role === "owner";
+  return structuredClone({
+    person,
+    paused: access.paused,
+    used: usage(access, person.id).length,
+    services: store.cluster.services.filter((item) => item.team === state().teamId).map((item) => item.name),
+    requests: access.reviews.filter((item) => admin || item.user === person.id),
+    pending: admin ? [...pending.values()] : [],
+    events: audit
+      .filter((row) => admin || row.user === person.id || row.requester === person.id)
+      .slice(-30)
+      .reverse(),
+    integrity: admin ? { valid: verify(access, audit), count: audit.length, head: access.head } : null,
+    now: Date.now(),
+  });
+}
+export type AccessView = ReturnType<typeof accessView>;
+
+export function manageAccess(person: Principal, action: string, id: string) {
+  const s = state();
+  if (person.role !== "owner" || person.channel !== "console") return false;
+  const who: Who = { principal: person, actor: "human", teamId: s.teamId };
+  if (action === "pause" || action === "resume") {
+    s.access.paused = action === "pause";
+    record(who, { tool: action, args: {}, tier: "yellow", outcome: "confirmed" });
+    return true;
+  }
+  const item = review(s.access, person, id, action);
+  if (!item) return false;
+  who.requester = item.user;
+  record(who, {
+    tool: "log_access",
+    args: { request: id, user: item.user, service: item.service },
+    tier: "yellow",
+    outcome: action === "deny" || action === "revoke" ? "cancelled" : "confirmed",
+    reason: action,
+  });
+  return true;
 }
