@@ -1,63 +1,26 @@
 "use client";
 
-import { Zap } from "lucide-react";
-import { useEffect, useState } from "react";
-
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useEffect } from "react";
 
 const TICK_MS = 2000;
 
-const sim = (action: "tick" | "incident") =>
-  fetch("/api/sim", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action }),
-  }).catch(() => undefined);
-
 /**
- * Demo switch: while on, the cluster gets synthetic traffic every 2s; the dashboard's own polling shows it.
- * Off on every page load, so e2e runs and a fresh demo always start from the seed.
+ * Keeps the simulated cluster busy while a person watches: synthetic log lines every 2s and, now and then,
+ * a short auth-service incident (lib/sim.ts). A browser driven by e2e (navigator.webdriver) never ticks,
+ * so tests and red runs see the seed exactly. Renders nothing.
  */
-export function LiveControl() {
-  const [live, setLive] = useState(false);
-
+export function LiveTraffic() {
   useEffect(() => {
-    if (!live) return;
-    const id = setInterval(() => sim("tick"), TICK_MS);
+    if (navigator.webdriver) return;
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      fetch("/api/sim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "tick" }),
+      }).catch(() => undefined);
+    }, TICK_MS);
     return () => clearInterval(id);
-  }, [live]);
-
-  return (
-    <div className="flex items-center gap-2">
-      {live && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => sim("incident")}
-          data-testid="sim-incident"
-          title="auth-service degrades for about 16 seconds, then recovers"
-        >
-          <Zap /> Incident
-        </Button>
-      )}
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => setLive((v) => !v)}
-        aria-pressed={live}
-        data-testid="sim-live"
-        title={live ? "Stop synthetic traffic" : "Start synthetic traffic on the simulated cluster"}
-      >
-        <span
-          aria-hidden
-          className={cn(
-            "size-2 rounded-full",
-            live ? "bg-emerald-500 motion-safe:animate-pulse" : "bg-muted-foreground/40",
-          )}
-        />
-        Live
-      </Button>
-    </div>
-  );
+  }, []);
+  return null;
 }

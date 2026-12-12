@@ -4,7 +4,7 @@ import { ArrowUp, Bot, ChevronDown, FileWarning, KeyRound, Rocket, ScrollText, X
 import { useState, type SubmitEvent } from "react";
 
 import { Chat } from "@/components/chat";
-import { LiveControl } from "@/components/live-control";
+import { LiveTraffic } from "@/components/live-control";
 import { McpConnect } from "@/components/mcp-connect";
 import { InfoTip, Overview } from "@/components/overview";
 import { Badge } from "@/components/ui/badge";
@@ -219,7 +219,7 @@ function TopBar({
             {data && <CageControls flags={data.flags} onChange={onFlag} />}
           </SheetContent>
         </Sheet>
-        <LiveControl />
+        <LiveTraffic />
         <McpConnect />
         {/* One toggle for the agent panel; filled black while the panel is closed. */}
         <Button

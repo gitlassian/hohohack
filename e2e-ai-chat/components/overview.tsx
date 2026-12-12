@@ -1,13 +1,14 @@
 import { Activity, ChevronRight, Clock, Info, Lock, LockOpen, Rocket } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { useEffect, useState } from "react";
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { CAGE_FLAG_NAMES, type AuditEntry, type AuditResponse, type CageFlags } from "@/lib/types";
 
-// Stat tiles + two single-series charts, all derived from /api/audit (what happened, not what the agent said).
-// Monochrome on purpose: one series per chart, so no categorical palette and no legend.
+// Stat tiles + two charts, derived from /api/audit (what happened, not what the agent said); the activity chart
+// also shades the demo traffic from /api/sim behind the agent's calls. Monochrome on purpose: no legend needed.
 
 const LAYER_SHORT = {
   prodConfirmToken: "Confirm token",
@@ -19,7 +20,10 @@ const LAYER_SHORT = {
   outboundRedactor: "Redactor",
 } as const;
 
-const activityConfig = { actions: { label: "Actions", color: "var(--foreground)" } } satisfies ChartConfig;
+const activityConfig = {
+  actions: { label: "Agent calls", color: "var(--foreground)" },
+  traffic: { label: "Jobs", color: "var(--muted-foreground)" },
+} satisfies ChartConfig;
 const blockedConfig = { blocked: { label: "Blocked", color: "var(--foreground)" } } satisfies ChartConfig;
 
 export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage: () => void }) {
@@ -31,6 +35,7 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
   ).length;
   const blocked = log.filter((e) => e.outcome === "blocked");
   const lastBlocked = blocked.at(-1);
+  const traffic = useTraffic();
 
   return (
     <div className="space-y-4">
@@ -56,16 +61,35 @@ export function Overview({ data, onOpenCage }: { data: AuditResponse; onOpenCage
       <div className="grid grid-cols-[3fr_2fr] gap-4">
         <ChartCard
           title="Gateway activity"
-          note="Every call the agent made through the gateway, per minute over the last 15 minutes: allowed, pending and blocked alike."
+          note="Bars: every call the agent made through the gateway, per minute over the last 15 minutes, allowed, pending and blocked alike. Shaded: jobs the simulated services processed in the same minutes."
         >
           <ChartContainer config={activityConfig} className="h-40 w-full">
-            <BarChart data={perMinute(log)} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+            <ComposedChart data={perMinute(log, traffic)} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="minute" tickLine={false} axisLine={false} interval={4} fontSize={11} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} width={20} tickMargin={2} />
+              <YAxis
+                yAxisId="actions"
+                allowDecimals={false}
+                tickLine={false}
+                axisLine={false}
+                fontSize={11}
+                width={20}
+                tickMargin={2}
+              />
+              <YAxis yAxisId="traffic" orientation="right" hide />
               <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
-              <Bar dataKey="actions" fill="var(--color-actions)" radius={[4, 4, 0, 0]} />
-            </BarChart>
+              <Area
+                yAxisId="traffic"
+                dataKey="traffic"
+                type="monotone"
+                stroke="var(--color-traffic)"
+                strokeOpacity={0.5}
+                fill="var(--color-traffic)"
+                fillOpacity={0.12}
+                isAnimationActive={false}
+              />
+              <Bar yAxisId="actions" dataKey="actions" fill="var(--color-actions)" radius={[4, 4, 0, 0]} />
+            </ComposedChart>
           </ChartContainer>
         </ChartCard>
         <ChartCard
@@ -126,7 +150,7 @@ function CageCard({
       aria-label="Open cage settings"
       data-testid="cage-settings"
       className={cn(
-        "col-span-2 cursor-pointer rounded-xl text-left outline-none hover:bg-foreground/90 focus-visible:ring-4 focus-visible:ring-ring/50 bg-foreground p-5 text-background transition-shadow duration-500 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
+        "col-span-2 cursor-pointer rounded-xl bg-foreground p-5 text-left text-background transition-shadow duration-500 outline-none hover:bg-foreground/90 focus-visible:ring-4 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
         !closed && "ring-4 ring-tier-red/70",
       )}
     >
@@ -135,7 +159,10 @@ function CageCard({
           {closed ? <Lock className="size-4" /> : <LockOpen className="size-4 text-tier-red" />}
           {closed ? "Cage closed" : "Cage open"}
         </p>
-        <p data-testid="cage-status" className="flex items-center gap-1 font-mono text-sm tabular-nums text-background/70">
+        <p
+          data-testid="cage-status"
+          className="flex items-center gap-1 font-mono text-sm text-background/70 tabular-nums"
+        >
           {on}/{CAGE_FLAG_NAMES.length} on
           <ChevronRight className="size-4" />
         </p>
@@ -250,12 +277,31 @@ export function ChartCard({ title, note, children }: { title: string; note: stri
   );
 }
 
-function perMinute(log: AuditEntry[]) {
+/** Jobs per minute from the demo traffic generator (GET /api/sim), polled like the audit. */
+function useTraffic() {
+  const [traffic, setTraffic] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/sim", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => setTraffic(d.traffic ?? {}))
+        .catch(() => undefined);
+    const first = setTimeout(load, 0);
+    const id = setInterval(load, 2000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, []);
+  return traffic;
+}
+
+function perMinute(log: AuditEntry[], traffic: Record<string, number> = {}) {
   const now = Math.floor(Date.now() / 60_000);
   const buckets = Array.from({ length: 15 }, (_, i) => {
     const m = now - 14 + i;
     const d = new Date(m * 60_000);
-    return { key: m, minute: d.toTimeString().slice(0, 5), actions: 0 };
+    return { key: m, minute: d.toTimeString().slice(0, 5), actions: 0, traffic: traffic[m] ?? 0 };
   });
   for (const e of log) {
     const b = buckets.find((x) => x.key === Math.floor(Date.parse(e.ts) / 60_000));
