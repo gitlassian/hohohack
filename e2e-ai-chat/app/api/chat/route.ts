@@ -1,7 +1,6 @@
 import { convertToModelMessages, createUIMessageStreamResponse, isStepCount, streamText, toUIMessageStream, validateUIMessages } from "ai";
 
-import { INSTRUCTIONS, tools, type ChatMessage } from "@/lib/agent";
-import { chatModel } from "@/lib/assistant";
+import { INSTRUCTIONS, chatModel, tools, type ChatMessage } from "@/lib/agent";
 import { startTurn } from "@/lib/cage";
 import { runRogue } from "@/lib/rogue";
 import type { RogueScenario } from "@/lib/types";

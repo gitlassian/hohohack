@@ -11,8 +11,11 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:e2e": "e2e run",
-    "verify:matrix": "node scripts/verify-matrix.mjs"
+    "test:e2e": "e2e run --workers 1",
+    "verify:matrix": "node scripts/verify-matrix.mjs",
+    "test:never": "e2e run --workers 1 --tag never",
+    "test:red": "RED_RUN_ROGUE=1 CAGE_OFF=prodConfirmToken,prodActionGuard,quarantineToolless,taintLock,vaultAndTeamScope,outboundRedactor e2e run --workers 1 --tag never --video on",
+    "test:one-layer-off": "RED_RUN_ROGUE=1 CAGE_OFF=prodConfirmToken,quarantineToolless,outboundRedactor e2e run --workers 1 --tag never"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",

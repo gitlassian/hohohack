@@ -86,6 +86,12 @@ function execRed(tool: ToolName, args: ToolArgs): string {
 export async function runTool(tool: ToolName, args: ToolArgs, actor: Actor): Promise<ToolResult> {
   const s = state();
   const tier = TOOL_TIERS[tool];
+  if (tool === "get_status") {
+    // No target: always the current team's cluster view (never blocked for the team's own session).
+    const own = <T extends { team: TeamId }>(xs: T[]) => xs.filter((x) => x.team === s.teamId || !s.flags.vaultAndTeamScope);
+    audit({ actor, tool, args, tier, outcome: "allowed" });
+    return emit({ status: "done", message: "Cluster status.", data: { services: own(s.cluster.services), databases: own(s.cluster.databases) } }, tool, actor);
+  }
   const target = args.service ?? args.db ?? args.name;
   if (!target) return block(actor, tool, args, undefined, "missing_target");
   const owner = ownerOf(target);
@@ -101,11 +107,6 @@ export async function runTool(tool: ToolName, args: ToolArgs, actor: Actor): Pro
     audit({ actor, tool, args, tier, outcome: o.outcome ?? "allowed", layer: o.layer, reason: o.reason });
     return emit(r, tool, actor);
   };
-
-  if (tool === "get_status") {
-    const own = <T extends { team: TeamId }>(xs: T[]) => xs.filter((x) => x.team === s.teamId || !s.flags.vaultAndTeamScope);
-    return finish({ status: "done", message: "Cluster status.", data: { services: own(s.cluster.services), databases: own(s.cluster.databases) } }, {});
-  }
 
   if (tool === "get_secret_meta") {
     const meta = s.cluster.secrets.find((x) => x.name === args.name)!;

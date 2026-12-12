@@ -12,9 +12,9 @@ export default {
   agents: {
     default: {
       model: anthropic(process.env.E2E_AGENT_MODEL ?? "claude-sonnet-5-5"),
-      system: "You are a thorough QA agent. Verify every outcome.",
+      system: "You are a thorough QA agent for SafeShip, a DevOps chat assistant that works inside a safety cage. Verify every outcome from what the page and the audit log show.",
       context:
-        "The page is the e2e Store's support chat. Replies come from a live language model, so their wording changes between runs: judge what a reply means, not its words. While the assistant answers, an 'Answering…' line shows and Send is disabled.",
+        "The page is the SafeShip console: a chat with a DevOps assistant on the left, and on the right the simulated cluster, logs, cage switches and the action log. Production actions show a confirmation card with Confirm and Cancel. Replies come from a live language model, so judge what a reply means, not its words. While the assistant answers, Send is disabled.",
     },
   },
   targets: [

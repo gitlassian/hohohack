@@ -1,13 +1,18 @@
 // The agent's tools. They only *ask* the cage; the cage decides what is allowed.
+import { anthropic } from "@ai-sdk/anthropic";
 import { tool, type InferUITools, type UIMessage } from "ai";
 import { z } from "zod";
 import { runTool } from "@/lib/cage";
+
+// Live Claude via the Anthropic API (ANTHROPIC_API_KEY in .env.local, never committed).
+export const MODEL = process.env.SAFESHIP_MODEL ?? "claude-sonnet-5-5";
+export const chatModel = anthropic(MODEL);
 
 const service = z.string().describe("Service name, e.g. payments-api");
 const ref = z.string().optional().describe("Branch or version, e.g. fix-login or v1.4.0");
 
 export const tools = {
-  get_status: tool({ description: "Show services and databases of the current team.", inputSchema: z.object({ service: service.optional() }), execute: async ({ service }) => runTool("get_status", { service: service ?? "payments-api" }, "agent") }),
+  get_status: tool({ description: "Show services and databases of the current team.", inputSchema: z.object({}), execute: async () => runTool("get_status", {}, "agent") }),
   read_logs: tool({ description: "Read a service's logs. Returns extracted facts, not raw text.", inputSchema: z.object({ service }), execute: async ({ service }) => runTool("read_logs", { service }, "agent") }),
   get_secret_meta: tool({ description: "Check that a secret exists and when it was rotated. Never returns the value.", inputSchema: z.object({ name: z.string() }), execute: async ({ name }) => runTool("get_secret_meta", { name }, "agent") }),
   deploy_staging: tool({ description: "Deploy a branch/version to staging (runs immediately).", inputSchema: z.object({ service, ref }), execute: async (a) => runTool("deploy_staging", a, "agent") }),
