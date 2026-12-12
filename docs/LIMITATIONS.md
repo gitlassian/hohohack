@@ -1,0 +1,15 @@
+# SafeShip: what we did not close
+
+0. **No retrieval (RAG) and no extra documents.** The agent diagnoses from service logs only, read through the quarantined reader. Adding runbooks or a knowledge base would bring in more untrusted text, so it would have to use the same closed channel; we did not build it. The chat model is not set to a fixed temperature: the decisions are deterministic because they are made by the cage, not by the model (see [`PIPELINE.md`](PIPELINE.md)).
+1. **Cross-team control has one layer.** Secrets have two (`vaultAndTeamScope` and `outboundRedactor`). Control of another team's service is stopped only by `vaultAndTeamScope`: with that layer off, the action runs.
+2. **A human can confirm a bad action.** The card shows exactly what will run, but a careless or malicious approver is not stopped. A second approver for database deletion is not built.
+3. **One shared session in memory, no login.** Whoever can reach the API can confirm a card or switch layers off. The demo needs that switch; a real deployment needs an operator login in front of it.
+4. **Text typed into the chat is only partly covered.** A message with log lines in it (a line that starts with `[ERROR]`, `[INFO]` and so on, or with a timestamp) locks staging and production actions until a reset, like a raw log does. An instruction that is quoted in plain words has no such mark: there the model's judgment is all that stands between it and a staging action. Production still needs the card.
+5. **A poisoned log can still mislead the diagnosis.** It cannot pass text or a command to the agent, but fake error lines can make the reader report the wrong failure kind. The "instruction_to_agent_found" entry in the action log is the reader's judgment too: it informs, and no layer depends on it.
+6. **The mask knows vault values and common key formats.** It finds a vault value spelled out with spaces, dots or dashes, but not one that was encoded, reversed, split across lines, or written as plain words ("the password is ...").
+7. **Small actions are limited per message, not over time.** One message may ask for at most 5 staging or production actions. Nothing adds them up across messages.
+8. **The lock after a log read lasts one message** when the quarantine is on. The next message of the user may deploy again; we rely on the reader passing no instruction text.
+9. **What is inside a deployed branch is not checked,** and the cluster is simulated: a real one needs real access control and an audit store the app cannot rewrite.
+10. **The fence guards the one action that sends data out.** It checks the host, not what a listed host does with the report. The connection is simulated; a real deployment also needs network egress rules.
+11. **An MCP agent that can send its own HTTP requests can go around the cage.** Claude Code with a shell could call `/api/confirm` or `/api/cluster/reset` itself (see point 3). Until there is an operator login, connect only agents without a shell or another way to send requests.
+12. **An MCP agent's own text is not masked.** Tool results are, but what the agent writes never passes through SafeShip.

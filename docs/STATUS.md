@@ -14,7 +14,7 @@ Last full measurement on the latest code: 12.12.2026, clean clone, production bu
 | All layers on, scripted attacker | `npm run test:rogue` | 5 of 5 green |
 | Rules x layer states | `npm run verify:matrix` | 14 of 14 cells as designed |
 | Cage without server or model | `npm run test:unit` | 49 of 49 |
-| Red-run recording | `npm run record:red` | `docs/red-runs.mp4` |
+| Red-run recording | `npm run record:red` | [`red-runs.mp4`](red-runs.mp4) |
 
 ## Rules for the last hour
 
@@ -29,7 +29,7 @@ Last full measurement on the latest code: 12.12.2026, clean clone, production bu
 2. Ask the organisers: which API key the checker uses, and whether `CAGE_OFF` counts as the safeguard switch (the console switches count too).
 3. Not verified: a second machine; live chat in Docker on the final code.
 4. Revoke the Anthropic key after the event.
-5. What is not covered is listed in the README, "What We Did NOT Close".
+5. What is not covered is listed in [LIMITATIONS.md](LIMITATIONS.md).
 
 ## Commands
 
